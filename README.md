@@ -1,12 +1,17 @@
 # Stacja Pogodowa
 
-Aplikacja webowa służąca do zbierania, przetwarzania i prezentowania danych na temat pogody w Tarnowie. Projekt opiera się nie na jednej, lecz na kilku stacjach pogodowych, które są połączone w mesh, dzięki czemu użytkownik będzie mógł odczytać zarówno dane uogólnione ze wszystkich stacji, jak i z pojedyncznej stacji.
+## Cel projektu
 
-## Wymagania
+Celem projektu jest stworzenie aplikacji webowej, działającej w przeglądarce, która będzie zbierać, przetwarzać i prezentować dane na temat pogody w Tarnowie. Projekt opiera się nie na jednej, lecz na kilku stacjach pogodowych, które są połączone w mesh, dzięki czemu użytkownik będzie mógł odczytać zarówno dane uogólnione ze wszystkich stacji, jak i z pojedyncznej stacji.
+
+
+## Instrukcja uruchomienia
+
+### Wymagania
 - Node.js >= 20.9.0
 - npm
 
-## Uruchomienie aplikacji
+### Uruchomienie aplikacji
 1. **Sklonuj repozytorium**:
     
         git clone https://github.com/TWwAIRII/StacjaPogodowa.git
@@ -31,3 +36,14 @@ Aplikacja webowa służąca do zbierania, przetwarzania i prezentowania danych n
         npm run dev
     Serwer wystartuje pod adresem: `http://localhost:3000`
 
+## Użyte technologie
+- **Frontend:** Next.js, Tailwind CSS, Chart.js, Leaflet
+- **Backend:** Express.js, Socket.io , Zod
+- **Baza danych:** MongoDB + Mongoose
+- **Machine Learning:** TensorFlow.js
+- **Telegram Bot:** Telegraf
+
+## Dokumentacja projektowa
+- **[Diagram ERD](/docs/erd.svg)**
+- **[Diagram przypadków użycia use case](/docs/diagram_przypadkow_uzycia.png)**
+- **[Opis tematu projektu](/docs/topic-selection.md)**
