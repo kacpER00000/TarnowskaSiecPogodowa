@@ -1,0 +1,120 @@
+import type { IUserRepository, UpdateUserDTO } from "../repositories/user/users.repository.js";
+import type { RegisterUserRequest, UpdateUserRequest, UserDTO, UserListDTO } from "../types/types.js";
+import { format } from "date-fns";
+import { compare, genSalt, hash } from "bcryptjs";
+
+export class UserService {
+    private readonly PAGE_SIZE = 10;
+
+    constructor(private readonly userRepository: IUserRepository) {
+    }
+
+    public async addUser(registerRequest: RegisterUserRequest): Promise<UserDTO> {
+        try {
+            const user = await this.userRepository.create(registerRequest);
+            return {
+                userId: user.id,
+                email: user.email,
+                login: user.login,
+                birthdate: format(new Date(user.birthdate), "dd-MM-yyyy")
+            };
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    public async getUserInfo(userId: string): Promise<UserDTO> {
+        try {
+            const user = await this.userRepository.findById(userId);
+            return {
+                userId: user.id,
+                email: user.email,
+                login: user.login,
+                birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
+            };
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    public async changeUserActiveStatus(userId: string, status: boolean): Promise<void> {
+        await this.userRepository.update(userId, { active: status });
+    }
+
+    public async updateUserPassword(userId: string, updateUserRequest: UpdateUserRequest): Promise<void> {
+        const user = await this.userRepository.findById(userId);
+
+        const updateData: UpdateUserDTO = {};
+
+        if (updateUserRequest.email && updateUserRequest.email !== user.email) {
+            updateData.email = updateUserRequest.email;
+        }
+
+        if (updateUserRequest.birthdate) {
+            updateData.birthdate = updateUserRequest.birthdate;
+        }
+
+        if (updateUserRequest.login) {
+            if (user.login === updateUserRequest.login) {
+                throw new Error("New login must be different from old login");
+            }
+            updateData.login = updateUserRequest.login;
+        }
+
+        if (updateUserRequest.password) {
+            if (await compare(updateUserRequest.password, user.passwordHash)) {
+                throw new Error("New password must be different from old one");
+            }
+            const salt = await genSalt(10);
+            updateData.passwordHash = await hash(updateUserRequest.password, salt);
+        }
+
+        await this.userRepository.update(userId, updateData);
+    }
+
+    public async getUserByLoginAndPassword(login: string, password: string): Promise<UserDTO | null> {
+        try {
+            const user = await this.userRepository.findByLogin(login);
+            const isPasswordValid = await compare(password, user.passwordHash);
+            return isPasswordValid
+                ? {
+                    userId: user.id,
+                    login: user.login,
+                    email: user.email,
+                    birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
+                }
+                : null;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    public getUsers = async (loggedUserId: string, page: number): Promise<UserListDTO> => {
+        const allUsers = await this.userRepository.findAll();
+        const filteredUsers = allUsers.filter(
+            (user) => user.role === 'user' && user.id !== loggedUserId
+        );
+
+        const totalLength = filteredUsers.length;
+        const pageCount = Math.ceil(totalLength / this.PAGE_SIZE);
+        const skipNumber = (page - 1) * this.PAGE_SIZE;
+
+        const paginatedUsers = [...filteredUsers]
+            .reverse()
+            .slice(skipNumber, skipNumber + this.PAGE_SIZE);
+
+        const users: UserDTO[] = paginatedUsers.map((user) => ({
+            userId: user.id,
+            email: user.email,
+            login: user.login,
+            birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
+        }));
+
+        return {
+            users: users,
+            page: page,
+            pageCount: pageCount,
+            last: page >= pageCount
+        };
+    }
+}
