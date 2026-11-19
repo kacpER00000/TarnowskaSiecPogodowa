@@ -79,8 +79,6 @@ export class MockUserRepository implements IUserRepository {
             throw new Error("User does not exist");
         }
 
-
-
         const updatedUser = {
             ...user,
             ...data

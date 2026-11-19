@@ -1,5 +1,9 @@
-import type { CreateApiKeyDTO, IApiKeyRepository, UpdateApiKeyDTO } from "./api_keys.repository.js";
+import type { IApiKeyRepository, UpdateApiKeyDTO } from "./api_keys.repository.js";
 import type { ApiKey } from "../../models/api_keys.model.js";
+import {generateApiKey} from "../../utils/generate_api_key.js";
+import {compare, genSalt, hash} from "bcryptjs";
+import type {CreateApiKeyRequest, FirstApiKey} from "../../types/types.js";
+import {add} from "date-fns";
 
 export class MockApiKeyRepository implements IApiKeyRepository {
     private static numOfApiKeys = 0;
@@ -7,23 +11,38 @@ export class MockApiKeyRepository implements IApiKeyRepository {
     constructor(private apiKeys: ApiKey[] = []) {
     }
 
-    create(data: CreateApiKeyDTO): Promise<ApiKey> {
+    public async create(ownerId: string): Promise<FirstApiKey> {
+        const apiKey: string = generateApiKey("test");
+        const salt = await genSalt(10);
+        const hashedApiKey = await hash(apiKey, salt);
+
         MockApiKeyRepository.numOfApiKeys++;
-        const apiKey: ApiKey = {
+        const apiKeyEntry: ApiKey = {
             id: MockApiKeyRepository.numOfApiKeys.toString(),
-            ...data,
+            keyHash: hashedApiKey,
+            stationId: null,
+            userId: ownerId,
             createdAt: new Date(),
+            expiresAt: add(new Date(), {
+                months: 3
+            }),
+            revokedAt: null,
+            lastUsedAt: new Date(),
         };
-        this.apiKeys.push(apiKey);
-        return Promise.resolve(apiKey);
+        this.apiKeys.push(apiKeyEntry);
+        return Promise.resolve({...apiKeyEntry, apiKey});
     }
 
-    delete(id: string): Promise<boolean> {
-        const apiKey: ApiKey | undefined = this.apiKeys.find((k) => k.id === id);
-        if (!apiKey) {
-            return Promise.resolve(false);
+    delete(ownerId: string, id: string): Promise<boolean> {
+        const apiKeyEntry = this.apiKeys.find((entry) => entry.stationId === id);
+        if (!apiKeyEntry) {
+            throw new Error("Api key not found");
         }
-        this.apiKeys.splice(this.apiKeys.indexOf(apiKey), 1);
+        if(apiKeyEntry.userId !== ownerId) {
+            throw new Error("You are not allowed to edit this resource.");
+        }
+        const revokedApiKeyEntry = {...apiKeyEntry, revokedAt: new Date()};
+        this.apiKeys = this.apiKeys.map((entry) => entry.id === revokedApiKeyEntry.id ? revokedApiKeyEntry : entry);
         return Promise.resolve(true);
     }
 
@@ -31,20 +50,20 @@ export class MockApiKeyRepository implements IApiKeyRepository {
         return Promise.resolve(this.apiKeys);
     }
 
-    findById(id: string): Promise<ApiKey | null> {
+    findById(id: string): Promise<ApiKey> {
         const apiKey = this.apiKeys.find((k) => k.id === id);
         if (!apiKey) {
-            return Promise.resolve(null);
+            throw new Error("Api key not found");
         }
         return Promise.resolve(apiKey);
     }
 
-    findByKeyHash(keyHash: string): Promise<ApiKey | null> {
-        const apiKey = this.apiKeys.find((k) => k.keyHash === keyHash);
-        if (!apiKey) {
-            return Promise.resolve(null);
+    findByApiKey(apiKey: string): Promise<ApiKey> {
+        const apiKeyEntry = this.apiKeys.find(async (k) => await compare(apiKey, k.keyHash));
+        if (!apiKeyEntry) {
+            throw new Error("Api key not found");
         }
-        return Promise.resolve(apiKey);
+        return Promise.resolve(apiKeyEntry);
     }
 
     findByStationId(stationId: string): Promise<ApiKey[]> {
@@ -57,11 +76,15 @@ export class MockApiKeyRepository implements IApiKeyRepository {
         return Promise.resolve(apiKeys);
     }
 
-    update(id: string, data: UpdateApiKeyDTO): Promise<ApiKey | null> {
+    update(ownerId: string, id: string, data: UpdateApiKeyDTO): Promise<ApiKey> {
         const apiKey = this.apiKeys.find((k) => k.id === id);
         if (!apiKey) {
-            return Promise.resolve(null);
+            throw new Error("Api key not found");
         }
+        if(apiKey.userId !== ownerId) {
+            throw new Error("You are not allowed to edit this resource.");
+        }
+
         const updatedApiKey: ApiKey = {
             ...apiKey,
             ...data,
