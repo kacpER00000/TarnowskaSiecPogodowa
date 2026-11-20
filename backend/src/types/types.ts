@@ -84,3 +84,67 @@ export interface ApiKeyDTO {
 export interface FirstApiKey extends ApiKey{
     apiKey: string
 }
+
+const AddStationSchema = z.object({
+    body: z.object({
+        name: z.string(),
+        lat: z.number(),
+        lng: z.number(),
+        elevation: z.number(),
+        meshId: z.string()
+    })
+})
+
+export type AddStationRequest = z.infer<typeof AddStationSchema>["body"];
+
+export interface StationDTO {
+    id: string;
+    name: string;
+    lat: number;
+    lng: number;
+    elevation: number;
+    active: boolean;
+    ownerId: string;
+    meshId: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+const AddReadingSchema = z.object({
+    body: z.object({
+        stationId: z.string(),
+        temperature: z.number(),
+        feelTemperature: z.number(),
+        pressure: z.number(),
+        humidity: z.number(),
+        dewPoint: z.number(),
+        windCurrentSpeed: z.number(),
+        windGustSpeed: z.number(),
+        windDirection: z.number(),
+        rainPerHour: z.number(),
+        indexUV: z.number(),
+        pm25: z.number(),
+        pm10: z.number(),
+    })
+})
+
+export type AddReadingRequest = z.infer<typeof AddReadingSchema>["body"];
+
+export interface ReadingDTO {
+    id: string;
+    stationId: string;
+    temperature: number;
+    feelTemperature: number;
+    pressure: number;
+    humidity: number;
+    dewPoint: number;
+    windCurrentSpeed: number;
+    windGustSpeed: number;
+    windDirection: number;
+    rainPerHour: number;
+    indexUV: number;
+    pm25: number;
+    pm10: number;
+    createdAt: Date;
+}
+

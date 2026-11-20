@@ -13,4 +13,5 @@ export interface Reading {
   indexUV: number;
   pm25: number;
   pm10: number;
+  createdAt: Date;
 }

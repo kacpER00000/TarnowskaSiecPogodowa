@@ -1,14 +1,13 @@
 import type { Station } from '../../models/stations.model.js';
+import type {AddStationRequest} from "../../types/types.js";
 
-export type CreateStationDTO = Omit<Station, 'id' | 'createdAt' | 'updatedAt'>;
-export type UpdateStationDTO = Partial<Omit<Station, 'id' | 'createdAt' | 'updatedAt'>>;
+export type UpdateStationRequest = Partial<Omit<Station, 'id' | 'createdAt' | 'updatedAt'>>;
 
 export interface IStationRepository {
-    findAll(): Promise<Station[]>;
-    findById(id: string): Promise<Station | null>;
+    findById(id: string): Promise<Station>;
     findByOwnerId(ownerId: string): Promise<Station[]>;
     findByMeshId(meshId: string): Promise<Station[]>;
-    create(data: CreateStationDTO): Promise<Station>;
-    update(id: string, data: UpdateStationDTO): Promise<Station | null>;
-    delete(id: string): Promise<boolean>;
+    create(ownerId: string, data: AddStationRequest): Promise<Station>;
+    update(ownerId: string, id: string, data: UpdateStationRequest): Promise<Station>;
+    delete(ownerId: string, id: string): Promise<boolean>;
 }

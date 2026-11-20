@@ -1,5 +1,9 @@
-import type { CreateStationDTO, IStationRepository, UpdateStationDTO } from "./stations.repository.js";
+import type {
+    IStationRepository,
+    UpdateStationRequest
+} from "./stations.repository.js";
 import type { Station } from "../../models/stations.model.js";
+import type {AddStationRequest} from "../../types/types.js";
 
 export class MockStationRepository implements IStationRepository {
     private static numOfStations = 0;
@@ -7,12 +11,14 @@ export class MockStationRepository implements IStationRepository {
     constructor(private stations: Station[] = []) {
     }
 
-    create(data: CreateStationDTO): Promise<Station> {
-        MockStationRepository.numOfStations++;
+    create(ownerId: string, data: AddStationRequest): Promise<Station> {
         const now = new Date();
+        MockStationRepository.numOfStations++;
         const station: Station = {
             id: MockStationRepository.numOfStations.toString(),
             ...data,
+            ownerId: ownerId,
+            active: false,
             createdAt: now,
             updatedAt: now,
         };
@@ -20,23 +26,23 @@ export class MockStationRepository implements IStationRepository {
         return Promise.resolve(station);
     }
 
-    delete(id: string): Promise<boolean> {
+    delete(ownerId: string, id: string): Promise<boolean> {
         const station: Station | undefined = this.stations.find((s) => s.id === id);
         if (!station) {
-            return Promise.resolve(false);
+            throw new Error(`Station ${id} not found`);
         }
-        this.stations.splice(this.stations.indexOf(station), 1);
+        if (station.ownerId !== ownerId) {
+            throw new Error("You are not allowed to edit this resource.");
+        }
+        const updatedStation  = {...station, active: false};
+        this.stations = this.stations.map((station) => station.id === updatedStation.id ? updatedStation : station);
         return Promise.resolve(true);
     }
 
-    findAll(): Promise<Station[]> {
-        return Promise.resolve(this.stations);
-    }
-
-    findById(id: string): Promise<Station | null> {
+    findById(id: string): Promise<Station> {
         const station = this.stations.find((s) => s.id === id);
         if (!station) {
-            return Promise.resolve(null);
+            throw new Error(`Station ${id} not found`);
         }
         return Promise.resolve(station);
     }
@@ -51,10 +57,13 @@ export class MockStationRepository implements IStationRepository {
         return Promise.resolve(stations);
     }
 
-    update(id: string, data: UpdateStationDTO): Promise<Station | null> {
+    update(ownerId: string, id: string, data: UpdateStationRequest): Promise<Station> {
         const station = this.stations.find((s) => s.id === id);
         if (!station) {
-            return Promise.resolve(null);
+            throw new Error(`Station ${id} not found`);
+        }
+        if(station.ownerId !== ownerId) {
+            throw new Error("You are not allowed to edit this resource.");
         }
         const updatedStation: Station = {
             ...station,

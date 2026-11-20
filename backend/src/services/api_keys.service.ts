@@ -96,6 +96,7 @@ export class ApiKeyService {
             if(anyActive) {
                 throw new Error("Station has active api key.");
             }
+            await this.stationRepository.update(ownerId, station.id, {active: true});
             return this.mapToDTO(await this.apiKeyRepository.update(ownerId, id, {stationId: stationId}));
         } catch (error) {
             throw error;
@@ -105,6 +106,7 @@ export class ApiKeyService {
     public async revoke(ownerId: string, id: string): Promise<boolean> {
         try {
             await this.userRepository.findById(ownerId);
+            await this.stationRepository.update(ownerId, id, {active: false});
             return await this.apiKeyRepository.delete(ownerId, id);
         } catch (error) {
             throw error;
