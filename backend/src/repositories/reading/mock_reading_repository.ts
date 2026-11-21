@@ -7,7 +7,9 @@ import type {AddReadingRequest} from "../../types/types.js";
 export class MockReadingRepository implements IReadingRepository {
     private static numOfReadings = 0;
 
-    constructor(private readings: Reading[] = []) {}
+    constructor(private readings: Reading[] = []) {
+        MockReadingRepository.numOfReadings = Math.max(MockReadingRepository.numOfReadings, readings.length);
+    }
 
     create(data: AddReadingRequest): Promise<Reading> {
         MockReadingRepository.numOfReadings++;

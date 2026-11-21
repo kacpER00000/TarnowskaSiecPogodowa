@@ -18,44 +18,32 @@ export class MockTelegramRepository implements ITelegramRepository {
         return Promise.resolve(subscription);
     }
 
-    delete(id: string): Promise<boolean> {
-        const subscription: TelegramSubscription | undefined = this.subscriptions.find((s) => s.id === id);
+    delete(chatId: string): Promise<boolean> {
+        const subscription: TelegramSubscription | undefined = this.subscriptions.find((s) => s.chatId === chatId);
         if (!subscription) {
             return Promise.resolve(false);
         }
-        this.subscriptions.splice(this.subscriptions.indexOf(subscription), 1);
+        const updatedSubscription = {...subscription, active: false };
+        this.subscriptions = this.subscriptions.map((s) => s.id === updatedSubscription.id ? updatedSubscription : s);
         return Promise.resolve(true);
     }
 
-    findAll(): Promise<TelegramSubscription[]> {
-        return Promise.resolve(this.subscriptions);
+    findAllActive(): Promise<TelegramSubscription[]> {
+        return Promise.resolve(this.subscriptions.filter((s) => s.active));
     }
 
-    findById(id: string): Promise<TelegramSubscription | null> {
-        const subscription = this.subscriptions.find((s) => s.id === id);
-        if (!subscription) {
-            return Promise.resolve(null);
-        }
-        return Promise.resolve(subscription);
-    }
-
-    findByUserId(userId: string): Promise<TelegramSubscription[]> {
-        const subscriptions = this.subscriptions.filter((s) => s.userId === userId);
-        return Promise.resolve(subscriptions);
-    }
-
-    findByChatId(chatId: string): Promise<TelegramSubscription | null> {
+    findByChatId(chatId: string): Promise<TelegramSubscription> {
         const subscription = this.subscriptions.find((s) => s.chatId === chatId);
         if (!subscription) {
-            return Promise.resolve(null);
+            throw new Error(`Chat ${chatId} not found}`)
         }
         return Promise.resolve(subscription);
     }
 
-    update(id: string, data: UpdateTelegramSubscriptionDTO): Promise<TelegramSubscription | null> {
-        const subscription = this.subscriptions.find((s) => s.id === id);
+    update(chatId: string, data: UpdateTelegramSubscriptionDTO): Promise<TelegramSubscription> {
+        const subscription = this.subscriptions.find((s) => s.chatId === chatId);
         if (!subscription) {
-            return Promise.resolve(null);
+            throw new Error(`Chat ${chatId} not found}`)
         }
         const updatedSubscription: TelegramSubscription = {
             ...subscription,

@@ -9,6 +9,7 @@ export class MockStationRepository implements IStationRepository {
     private static numOfStations = 0;
 
     constructor(private stations: Station[] = []) {
+        MockStationRepository.numOfStations = Math.max(MockStationRepository.numOfStations, stations.length);
     }
 
     create(ownerId: string, data: AddStationRequest): Promise<Station> {

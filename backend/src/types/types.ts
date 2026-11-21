@@ -148,3 +148,14 @@ export interface ReadingDTO {
     createdAt: Date;
 }
 
+export interface TelegramSubscriptionDTO {
+    id: string;
+    userId: string;
+    chatId: string;
+    intervalMinutes: number;
+    active: boolean;
+    lastSentAt?: Date;
+    createdAt: Date;
+}
+
+

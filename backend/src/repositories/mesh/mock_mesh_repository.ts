@@ -6,6 +6,7 @@ export class MockMeshRepository implements IMeshRepository {
     private static numOfMeshes = 0;
 
     constructor(private meshes: Mesh[] = []) {
+        MockMeshRepository.numOfMeshes = Math.max(MockMeshRepository.numOfMeshes, meshes.length);
     }
 
     create(ownerId: string, data: CreateMeshRequest): Promise<Mesh> {

@@ -9,6 +9,7 @@ export class MockApiKeyRepository implements IApiKeyRepository {
     private static numOfApiKeys = 0;
 
     constructor(private apiKeys: ApiKey[] = []) {
+        MockApiKeyRepository.numOfApiKeys = Math.max(MockApiKeyRepository.numOfApiKeys, apiKeys.length);
     }
 
     public async create(ownerId: string): Promise<FirstApiKey> {

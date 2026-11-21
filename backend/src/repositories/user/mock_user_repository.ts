@@ -6,6 +6,7 @@ import type {RegisterUserRequest} from "../../types/types.js";
 export class MockUserRepository implements IUserRepository {
     private static numOfUsers = 0;
     constructor(private users: User[] = []) {
+        MockUserRepository.numOfUsers = Math.max(MockUserRepository.numOfUsers, users.length);
     }
 
     async create(data: RegisterUserRequest): Promise<User> {
