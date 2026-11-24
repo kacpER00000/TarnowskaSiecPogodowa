@@ -28,7 +28,9 @@ export class MockUserRepository implements IUserRepository {
         MockUserRepository.numOfUsers++;
         const user: User = {
             id: MockUserRepository.numOfUsers.toString(),
-            ...data,
+            email: data.email,
+            login: data.login,
+            birthdate: data.birthdate,
             passwordHash: hashedPassword,
             role: 'user',
             active: true

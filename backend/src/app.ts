@@ -230,17 +230,16 @@ schedule('* * * * * *', async () => {
 schedule('* * * * * *', async () => {
     const apiKeys = await apiKeyService.getAll();
     const now = Date.now();
-    for(const apiKeyEntry of apiKeys) {
-        if(apiKeyEntry.expiresAt.getTime() <= now && apiKeyEntry.stationId){
-            try{
+    for (const apiKeyEntry of apiKeys) {
+        if (!apiKeyEntry.revokedAt && apiKeyEntry.expiresAt.getTime() <= now) {
+            try {
                 await apiKeyService.revoke(apiKeyEntry.userId, apiKeyEntry.id);
-                await stationService.update(apiKeyEntry.userId, apiKeyEntry.stationId, {active: false})
             } catch (err) {
                 console.error(err);
             }
         }
     }
-})
+});
 
 schedule('0 0 * * * *', async () => {
     await forecastService.generateNewForecast();

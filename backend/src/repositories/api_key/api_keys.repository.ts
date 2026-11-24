@@ -12,4 +12,5 @@ export interface IApiKeyRepository {
     create(ownerId: string): Promise<FirstApiKey>;
     update(ownerId: string, id: string, data: UpdateApiKeyDTO): Promise<ApiKey>;
     delete(ownerId: string, id: string): Promise<boolean>;
+    hardDelete(id: string): Promise<boolean>;
 }

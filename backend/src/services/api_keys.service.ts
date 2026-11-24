@@ -26,7 +26,10 @@ export class ApiKeyService {
 
     public async create(ownerId: string): Promise<ApiKeyDTO> {
         try {
-            await this.userRepository.findById(ownerId);
+            const user = await this.userRepository.findById(ownerId);
+            if (!user.active) {
+                throw new Error("Inactive user cannot create an API key.");
+            }
             const newApiKey = await this.apiKeyRepository.create(ownerId);
             return this.mapToDTO(newApiKey, newApiKey.apiKey);
         } catch (error) {
@@ -82,7 +85,10 @@ export class ApiKeyService {
 
     public async assign(ownerId: string, id: string, stationId: string): Promise<ApiKeyDTO> {
         try {
-            await this.userRepository.findById(ownerId);
+            const user = await this.userRepository.findById(ownerId);
+            if (!user.active) {
+                throw new Error("Inactive user cannot assign an API key.");
+            }
             const apiKey = await this.apiKeyRepository.findById(id);
             if (apiKey.userId !== ownerId) {
                 throw new Error("You are not allowed to edit this resource.");
@@ -93,10 +99,16 @@ export class ApiKeyService {
             if (new Date(apiKey.expiresAt).getTime() <= Date.now()) {
                 throw new Error("Cannot assign an expired API key.");
             }
+            if (apiKey.stationId) {
+                throw new Error("This API key is already assigned to a station.");
+            }
 
             const station = await this.stationRepository.findById(stationId);
             if (station.ownerId !== ownerId) {
                 throw new Error("You are not allowed to assign an API key to this station.");
+            }
+            if (!station.meshId) {
+                throw new Error("Cannot activate a station without an assigned mesh.");
             }
 
             const apiKeyEntries = await this.apiKeyRepository.findByStationId(stationId);
@@ -118,6 +130,9 @@ export class ApiKeyService {
             const apiKey = await this.apiKeyRepository.findById(id);
             if (apiKey.userId !== ownerId) {
                 throw new Error("You are not allowed to edit this resource.");
+            }
+            if (apiKey.revokedAt) {
+                throw new Error("API key is already revoked.");
             }
             if (apiKey.stationId) {
                 await this.stationRepository.update(ownerId, apiKey.stationId, { active: false });

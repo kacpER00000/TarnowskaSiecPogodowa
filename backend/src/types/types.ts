@@ -2,7 +2,7 @@ import { z } from "zod";
 import type {ApiKey} from "../models/api_keys.model.js";
 import type {WeatherPrediction} from "../predictor/weather_predictor.js";
 
-const RegisterUserSchema = z.object({
+export const RegisterUserSchema = z.object({
     body: z.object({
         email: z.string().email("Incorrect email"),
         login: z.string().min(6, "Login must have at least 6 characters"),
@@ -20,12 +20,12 @@ export interface UserDTO {
     birthdate: string;
 }
 
-const UpdateUserSchema = z.object({
+export const UpdateUserSchema = z.object({
     body: z.object({
-        email: z.string().email("Incorrect email"),
-        login: z.string().min(6, "Login must have at least 6 characters"),
-        password: z.string().min(6, "Password must have at least 6 characters"),
-        birthdate: z.coerce.date()
+        email: z.string().email("Incorrect email").optional(),
+        login: z.string().min(6, "Login must have at least 6 characters").optional(),
+        password: z.string().min(6, "Password must have at least 6 characters").optional(),
+        birthdate: z.coerce.date().optional()
     })
 })
 
@@ -38,7 +38,7 @@ export interface UserListDTO{
     last: boolean;
 }
 
-const CreateMeshSchema = z.object({
+export const CreateMeshSchema = z.object({
     body: z.object({
         name: z.string(),
         description: z.string(),
@@ -47,7 +47,7 @@ const CreateMeshSchema = z.object({
 
 export type CreateMeshRequest = z.infer<typeof CreateMeshSchema>["body"];
 
-const UpdateMeshSchema = z.object({
+export const UpdateMeshSchema = z.object({
     body: z.object({
         name: z.string(),
         description: z.string(),
@@ -60,10 +60,10 @@ export interface MeshDTO {
     id: string;
     name: string;
     description: string;
-    ownerId: string;
+    ownerId: string | null;
 }
 
-const CreateApiKeySchema = z.object({
+export const CreateApiKeySchema = z.object({
     body: z.object({
         stationId: z.string()
     })
@@ -86,7 +86,7 @@ export interface FirstApiKey extends ApiKey{
     apiKey: string
 }
 
-const AddStationSchema = z.object({
+export const AddStationSchema = z.object({
     body: z.object({
         name: z.string(),
         lat: z.number(),
@@ -98,6 +98,18 @@ const AddStationSchema = z.object({
 
 export type AddStationRequest = z.infer<typeof AddStationSchema>["body"];
 
+export const UpdateStationSchema = z.object({
+    body: z.object({
+        name: z.string().optional(),
+        lat: z.number().optional(),
+        lng: z.number().optional(),
+        elevation: z.number().optional(),
+        meshId: z.string().nullable().optional(),
+    })
+});
+
+export type UpdateStationBody = z.infer<typeof UpdateStationSchema>["body"];
+
 export interface StationDTO {
     id: string;
     name: string;
@@ -105,13 +117,13 @@ export interface StationDTO {
     lng: number;
     elevation: number;
     active: boolean;
-    ownerId: string;
-    meshId: string;
+    ownerId: string | null;
+    meshId: string | null;
     createdAt: Date;
     updatedAt: Date;
 }
 
-const AddReadingSchema = z.object({
+export const AddReadingSchema = z.object({
     body: z.object({
         stationId: z.string(),
         temperature: z.number(),
@@ -149,7 +161,7 @@ export interface ReadingDTO {
     createdAt: Date;
 }
 
-const SubscribeTelegramSchema = z.object({
+export const SubscribeTelegramSchema = z.object({
     body: z.object({
         chatId: z.string(),
         intervalMinutes: z.number(),
@@ -158,7 +170,7 @@ const SubscribeTelegramSchema = z.object({
 
 export type SubscribeTelegramRequest = z.infer<typeof SubscribeTelegramSchema>["body"];
 
-const UpdateTelegramSubscriptionSchema = z.object({
+export const UpdateTelegramSubscriptionSchema = z.object({
     body: z.object({
         intervalMinutes: z.number(),
     })

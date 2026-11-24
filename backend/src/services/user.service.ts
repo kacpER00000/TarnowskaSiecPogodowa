@@ -1,4 +1,7 @@
 import type { IUserRepository, UpdateUserDTO } from "../repositories/user/users.repository.js";
+import type { IStationRepository } from "../repositories/station/stations.repository.js";
+import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
+import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
 import type { RegisterUserRequest, UpdateUserRequest, UserDTO, UserListDTO } from "../types/types.js";
 import { format } from "date-fns";
 import { compare, genSalt, hash } from "bcryptjs";
@@ -6,8 +9,12 @@ import { compare, genSalt, hash } from "bcryptjs";
 export class UserService {
     private readonly PAGE_SIZE = 10;
 
-    constructor(private readonly userRepository: IUserRepository) {
-    }
+    constructor(
+        private readonly userRepository: IUserRepository,
+        private readonly stationRepository?: IStationRepository,
+        private readonly apiKeyRepository?: IApiKeyRepository,
+        private readonly meshRepository?: IMeshRepository
+    ) {}
 
     public async addUser(registerRequest: RegisterUserRequest): Promise<UserDTO> {
         try {
@@ -37,12 +44,88 @@ export class UserService {
         }
     }
 
+    private async deactivateUserResources(userId: string): Promise<void> {
+        if (this.apiKeyRepository) {
+            const userKeys = await this.apiKeyRepository.findByUserId(userId);
+            for (const key of userKeys) {
+                if (!key.revokedAt) {
+                    await this.apiKeyRepository.delete(userId, key.id);
+                }
+            }
+        }
+
+        if (this.stationRepository) {
+            const userStations = await this.stationRepository.findByOwnerId(userId);
+            for (const station of userStations) {
+                if (station.active) {
+                    await this.stationRepository.update(userId, station.id, { active: false });
+                }
+            }
+        }
+    }
+
     public async changeUserActiveStatus(userId: string, status: boolean): Promise<void> {
+        await this.userRepository.findById(userId);
         await this.userRepository.update(userId, { active: status });
+
+        if (!status) {
+            await this.deactivateUserResources(userId);
+        }
+    }
+
+    public async deleteUser(userId: string): Promise<boolean> {
+        await this.userRepository.findById(userId);
+
+        if (this.apiKeyRepository) {
+            const userKeys = await this.apiKeyRepository.findByUserId(userId);
+            for (const key of userKeys) {
+                await this.apiKeyRepository.hardDelete(key.id);
+            }
+        }
+
+        if (this.stationRepository) {
+            const userStations = await this.stationRepository.findByOwnerId(userId);
+            for (const station of userStations) {
+                await this.stationRepository.update(userId, station.id, {
+                    active: false,
+                    ownerId: null,
+                });
+            }
+        }
+
+        if (this.meshRepository) {
+            const allMeshes = await this.meshRepository.findAll();
+            const userMeshes = allMeshes.filter((mesh) => mesh.ownerId === userId);
+            for (const mesh of userMeshes) {
+                if (this.stationRepository) {
+                    const meshStations = await this.stationRepository.findByMeshId(mesh.id);
+                    for (const station of meshStations) {
+                        await this.stationRepository.update(station.ownerId, station.id, {
+                            active: false,
+                            meshId: null,
+                        });
+                        if (this.apiKeyRepository) {
+                            const stationKeys = await this.apiKeyRepository.findByStationId(station.id);
+                            for (const key of stationKeys) {
+                                if (!key.revokedAt) {
+                                    await this.apiKeyRepository.delete(key.userId, key.id);
+                                }
+                            }
+                        }
+                    }
+                }
+                await this.meshRepository.delete(userId, mesh.id);
+            }
+        }
+
+        return await this.userRepository.delete(userId);
     }
 
     public async updateUserPassword(userId: string, updateUserRequest: UpdateUserRequest): Promise<void> {
         const user = await this.userRepository.findById(userId);
+        if (!user.active) {
+            throw new Error("Inactive user cannot update profile.");
+        }
         const allUsers = await this.userRepository.findAll();
 
         const updateData: UpdateUserDTO = {};
