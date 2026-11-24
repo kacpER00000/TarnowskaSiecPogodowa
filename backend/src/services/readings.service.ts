@@ -2,6 +2,7 @@ import type { IReadingRepository } from "../repositories/reading/readings.reposi
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
 import type { AddReadingRequest, ReadingDTO } from "../types/types.js";
 import type { Reading } from "../models/readings.model.js";
+import { getIO } from "../socket.js";
 
 interface MonthlyWeatherLimits {
     minTemp: number;
@@ -121,7 +122,9 @@ export class ReadingService {
             }
             this.validateReadingData(addReadingRequest);
             const reading = await this.readingRepository.create(addReadingRequest);
-            return this.mapToDTO(reading);
+            const readingDTO = this.mapToDTO(reading);
+            getIO()?.to(`station:${station.id}`).emit("reading", readingDTO);
+            return readingDTO;
         } catch (error) {
             throw error;
         }
