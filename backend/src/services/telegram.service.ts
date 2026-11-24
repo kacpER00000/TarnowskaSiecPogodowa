@@ -1,22 +1,20 @@
 import type {
-    ITelegramRepository,
-    SubscribeTelegramDTO,
-    UpdateTelegramSubscriptionDTO,
+    ITelegramRepository, UpdateTelegramSubscriptionDTO,
 } from "../repositories/telegram/telegram.repository.js";
-import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { TelegramSubscription } from "../models/telegram_subscriptions.model.js";
-import type { TelegramSubscriptionDTO } from "../types/types.js";
+import type {
+    SubscribeTelegramRequest,
+    TelegramSubscriptionDTO,
+} from "../types/types.js";
 
 export class TelegramService {
     constructor(
         private readonly telegramRepository: ITelegramRepository,
-        private readonly userRepository: IUserRepository
     ) {}
 
     private mapToDTO(subscription: TelegramSubscription): TelegramSubscriptionDTO {
         return {
             id: subscription.id,
-            userId: subscription.userId,
             chatId: subscription.chatId,
             intervalMinutes: subscription.intervalMinutes,
             active: subscription.active,
@@ -25,9 +23,8 @@ export class TelegramService {
         };
     }
 
-    public async subscribe(subscribeData: SubscribeTelegramDTO): Promise<TelegramSubscriptionDTO> {
+    public async subscribe(subscribeData: SubscribeTelegramRequest): Promise<TelegramSubscriptionDTO> {
         try {
-            await this.userRepository.findById(subscribeData.userId);
             if (subscribeData.intervalMinutes <= 0) {
                 throw new Error("Interval in minutes must be greater than 0.");
             }

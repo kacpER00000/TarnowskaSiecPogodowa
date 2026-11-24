@@ -43,10 +43,17 @@ export class UserService {
 
     public async updateUserPassword(userId: string, updateUserRequest: UpdateUserRequest): Promise<void> {
         const user = await this.userRepository.findById(userId);
+        const allUsers = await this.userRepository.findAll();
 
         const updateData: UpdateUserDTO = {};
 
         if (updateUserRequest.email && updateUserRequest.email !== user.email) {
+            const emailTaken = allUsers.some(
+                (u) => u.id !== userId && u.email === updateUserRequest.email
+            );
+            if (emailTaken) {
+                throw new Error("User with this e-mail already exists");
+            }
             updateData.email = updateUserRequest.email;
         }
 
@@ -57,6 +64,12 @@ export class UserService {
         if (updateUserRequest.login) {
             if (user.login === updateUserRequest.login) {
                 throw new Error("New login must be different from old login");
+            }
+            const loginTaken = allUsers.some(
+                (u) => u.id !== userId && u.login === updateUserRequest.login
+            );
+            if (loginTaken) {
+                throw new Error("User with this login already exists");
             }
             updateData.login = updateUserRequest.login;
         }
@@ -75,6 +88,9 @@ export class UserService {
     public async getUserByLoginAndPassword(login: string, password: string): Promise<UserDTO | null> {
         try {
             const user = await this.userRepository.findByLogin(login);
+            if (!user.active) {
+                throw new Error("User account is inactive.");
+            }
             const isPasswordValid = await compare(password, user.passwordHash);
             return isPasswordValid
                 ? {

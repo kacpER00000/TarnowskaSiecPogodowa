@@ -22,13 +22,17 @@ export class MockReadingRepository implements IReadingRepository {
         return Promise.resolve(reading);
     }
 
+    findAll(): Promise<Reading[]> {
+        return Promise.resolve(this.readings);
+    }
+
     findByStationId(stationId: string): Promise<Reading[]> {
         const readings = this.readings.filter((r) => r.stationId === stationId);
         return Promise.resolve(readings);
     }
 
-    findLatestByStationId(stationId: string, days: number): Promise<Reading[]> {
-        const startDate = sub(new Date(), { days: days })
+    findLatestByStationId(stationId: string, hours: number): Promise<Reading[]> {
+        const startDate = sub(new Date(), { hours: hours })
         const endDate = new Date();
         const latestReadings = this.readings.filter((r) => r.stationId === stationId && (r.createdAt > startDate && r.createdAt <= endDate));
         return Promise.resolve(latestReadings);

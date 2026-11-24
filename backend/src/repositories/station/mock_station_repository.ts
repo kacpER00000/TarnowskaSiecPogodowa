@@ -40,6 +40,10 @@ export class MockStationRepository implements IStationRepository {
         return Promise.resolve(true);
     }
 
+    findAll(): Promise<Station[]> {
+        return Promise.resolve(this.stations);
+    }
+
     findById(id: string): Promise<Station> {
         const station = this.stations.find((s) => s.id === id);
         if (!station) {

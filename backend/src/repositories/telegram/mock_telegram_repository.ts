@@ -1,5 +1,6 @@
-import type { ITelegramRepository, SubscribeTelegramDTO, UpdateTelegramSubscriptionDTO } from "./telegram.repository.js";
+import type { ITelegramRepository, UpdateTelegramSubscriptionDTO } from "./telegram.repository.js";
 import type { TelegramSubscription } from "../../models/telegram_subscriptions.model.js";
+import type {SubscribeTelegramRequest} from "../../types/types.js";
 
 export class MockTelegramRepository implements ITelegramRepository {
     private static numOfSubscriptions = 0;
@@ -7,11 +8,25 @@ export class MockTelegramRepository implements ITelegramRepository {
     constructor(private subscriptions: TelegramSubscription[] = []) {
     }
 
-    create(data: SubscribeTelegramDTO): Promise<TelegramSubscription> {
+    create(data: SubscribeTelegramRequest): Promise<TelegramSubscription> {
+        const foundSubscription = this.subscriptions.find((sub) => sub.chatId === data.chatId);
+        if (foundSubscription) {
+            if (foundSubscription.active) {
+                throw new Error("You are already subscribed.");
+            }
+            const reactivated: TelegramSubscription = {
+                ...foundSubscription,
+                intervalMinutes: data.intervalMinutes,
+                active: true,
+            };
+            this.subscriptions = this.subscriptions.map((s) => s.id === reactivated.id ? reactivated : s);
+            return Promise.resolve(reactivated);
+        }
         MockTelegramRepository.numOfSubscriptions++;
         const subscription: TelegramSubscription = {
             id: MockTelegramRepository.numOfSubscriptions.toString(),
             ...data,
+            active: true,
             createdAt: new Date(),
         };
         this.subscriptions.push(subscription);
@@ -20,10 +35,10 @@ export class MockTelegramRepository implements ITelegramRepository {
 
     delete(chatId: string): Promise<boolean> {
         const subscription: TelegramSubscription | undefined = this.subscriptions.find((s) => s.chatId === chatId);
-        if (!subscription) {
-            return Promise.resolve(false);
+        if (!subscription || !subscription.active) {
+            throw new Error("Active subscription for this chat was not found.");
         }
-        const updatedSubscription = {...subscription, active: false };
+        const updatedSubscription = { ...subscription, active: false };
         this.subscriptions = this.subscriptions.map((s) => s.id === updatedSubscription.id ? updatedSubscription : s);
         return Promise.resolve(true);
     }

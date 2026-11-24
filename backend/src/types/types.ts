@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type {ApiKey} from "../models/api_keys.model.js";
+import type {WeatherPrediction} from "../predictor/weather_predictor.js";
 
 const RegisterUserSchema = z.object({
     body: z.object({
@@ -148,14 +149,37 @@ export interface ReadingDTO {
     createdAt: Date;
 }
 
+const SubscribeTelegramSchema = z.object({
+    body: z.object({
+        chatId: z.string(),
+        intervalMinutes: z.number(),
+    })
+})
+
+export type SubscribeTelegramRequest = z.infer<typeof SubscribeTelegramSchema>["body"];
+
+const UpdateTelegramSubscriptionSchema = z.object({
+    body: z.object({
+        intervalMinutes: z.number(),
+    })
+})
+
+export type UpdateTelegramSubscriptionRequest = z.infer<typeof UpdateTelegramSubscriptionSchema>["body"];
+
 export interface TelegramSubscriptionDTO {
     id: string;
-    userId: string;
     chatId: string;
     intervalMinutes: number;
     active: boolean;
     lastSentAt?: Date;
     createdAt: Date;
 }
+
+export interface ForecastDTO {
+    id: string;
+    createdAt: Date;
+    predictions: WeatherPrediction[];
+}
+
 
 

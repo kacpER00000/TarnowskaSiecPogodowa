@@ -16,7 +16,14 @@ import {ReadingService} from "./services/readings.service.js";
 import {StationService} from "./services/stations.service.js";
 import {TelegramService} from "./services/telegram.service.js";
 import {UserService} from "./services/user.service.js";
+import {ForecastService} from "./services/forecasts.service.js";
 import {WeatherPredictor} from "./predictor/weather_predictor.js";
+import type {IForecastRepository} from "./repositories/forecast/forecasts.repository.js";
+import {MockForecastRepository} from "./repositories/forecast/mock_forecast_repository.js";
+
+//Weather ML model
+export const predictor = new WeatherPredictor(12, 6);
+await predictor.load('./model/weather_model');
 
 //Repositories
 
@@ -26,19 +33,21 @@ const readingRepository: IReadingRepository = new MockReadingRepository();
 const stationRepository: IStationRepository = new MockStationRepository();
 const telegramRepository: ITelegramRepository = new MockTelegramRepository();
 const userRepository: IUserRepository = new MockUserRepository();
+const forecastRepository: IForecastRepository = new MockForecastRepository();
 
 //Services
+
 export const apiKeyService: ApiKeyService = new ApiKeyService(apiKeyRepository, userRepository, stationRepository);
 export const meshService: MeshService = new MeshService(meshRepository, userRepository);
 export const readingService: ReadingService = new ReadingService(readingRepository, stationRepository);
 export const stationService: StationService = new StationService(stationRepository, userRepository);
 export const telegramService: TelegramService = new TelegramService(telegramRepository, userRepository);
 export const userService: UserService = new UserService(userRepository);
-
-//Weather ML model
-export const predictor = new WeatherPredictor(12, 6);
-await predictor.load('./model/weather_model');
-
+export const forecastService: ForecastService = new ForecastService(
+  forecastRepository,
+  readingRepository,
+  predictor
+);
 
 
 

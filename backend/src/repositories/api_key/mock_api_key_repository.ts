@@ -35,14 +35,14 @@ export class MockApiKeyRepository implements IApiKeyRepository {
     }
 
     delete(ownerId: string, id: string): Promise<boolean> {
-        const apiKeyEntry = this.apiKeys.find((entry) => entry.stationId === id);
+        const apiKeyEntry = this.apiKeys.find((entry) => entry.id === id);
         if (!apiKeyEntry) {
             throw new Error("Api key not found");
         }
-        if(apiKeyEntry.userId !== ownerId) {
+        if (apiKeyEntry.userId !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
-        const revokedApiKeyEntry = {...apiKeyEntry, revokedAt: new Date()};
+        const revokedApiKeyEntry = { ...apiKeyEntry, revokedAt: new Date() };
         this.apiKeys = this.apiKeys.map((entry) => entry.id === revokedApiKeyEntry.id ? revokedApiKeyEntry : entry);
         return Promise.resolve(true);
     }
@@ -59,12 +59,14 @@ export class MockApiKeyRepository implements IApiKeyRepository {
         return Promise.resolve(apiKey);
     }
 
-    findByApiKey(apiKey: string): Promise<ApiKey> {
-        const apiKeyEntry = this.apiKeys.find(async (k) => await compare(apiKey, k.keyHash));
-        if (!apiKeyEntry) {
-            throw new Error("Api key not found");
+    async findByApiKey(apiKey: string): Promise<ApiKey> {
+        for (const k of this.apiKeys) {
+            const isMatch = await compare(apiKey, k.keyHash);
+            if (isMatch) {
+                return k;
+            }
         }
-        return Promise.resolve(apiKeyEntry);
+        throw new Error("Api key not found");
     }
 
     findByStationId(stationId: string): Promise<ApiKey[]> {

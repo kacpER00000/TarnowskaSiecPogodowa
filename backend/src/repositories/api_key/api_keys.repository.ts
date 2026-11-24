@@ -9,7 +9,7 @@ export interface IApiKeyRepository {
     findByApiKey(apiKey: string): Promise<ApiKey>;
     findByStationId(stationId: string): Promise<ApiKey[]>;
     findByUserId(userId: string): Promise<ApiKey[]>;
-    create(ownerId: string, data: CreateApiKeyRequest): Promise<FirstApiKey>;
+    create(ownerId: string): Promise<FirstApiKey>;
     update(ownerId: string, id: string, data: UpdateApiKeyDTO): Promise<ApiKey>;
     delete(ownerId: string, id: string): Promise<boolean>;
 }

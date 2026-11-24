@@ -2,11 +2,13 @@ import type { IStationRepository, UpdateStationRequest } from "../repositories/s
 import type { Station } from "../models/stations.model.js";
 import type { AddStationRequest, StationDTO } from "../types/types.js";
 import type { IUserRepository } from "../repositories/user/users.repository.js";
+import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
 
 export class StationService {
     constructor(
         private readonly stationRepository: IStationRepository,
-        private readonly userRepository: IUserRepository
+        private readonly userRepository: IUserRepository,
+        private readonly meshRepository?: IMeshRepository
     ) {}
 
     private mapToDTO(station: Station): StationDTO {
@@ -27,8 +29,20 @@ export class StationService {
     public async create(ownerId: string, addStationRequest: AddStationRequest): Promise<StationDTO> {
         try {
             await this.userRepository.findById(ownerId);
+            if (this.meshRepository) {
+                await this.meshRepository.findById(addStationRequest.meshId);
+            }
             const station = await this.stationRepository.create(ownerId, addStationRequest);
             return this.mapToDTO(station);
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    public async getAll(): Promise<StationDTO[]> {
+        try {
+            const stations = await this.stationRepository.findAll();
+            return stations.map((station) => this.mapToDTO(station));
         } catch (error) {
             throw error;
         }
@@ -65,6 +79,9 @@ export class StationService {
     public async update(ownerId: string, id: string, updateStationRequest: UpdateStationRequest): Promise<StationDTO> {
         try {
             await this.userRepository.findById(ownerId);
+            if (updateStationRequest.meshId && this.meshRepository) {
+                await this.meshRepository.findById(updateStationRequest.meshId);
+            }
             const updatedStation = await this.stationRepository.update(ownerId, id, updateStationRequest);
             return this.mapToDTO(updatedStation);
         } catch (error) {

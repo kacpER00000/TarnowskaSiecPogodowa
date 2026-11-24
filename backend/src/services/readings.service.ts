@@ -115,7 +115,10 @@ export class ReadingService {
 
     public async create(addReadingRequest: AddReadingRequest): Promise<ReadingDTO> {
         try {
-            await this.stationRepository.findById(addReadingRequest.stationId);
+            const station = await this.stationRepository.findById(addReadingRequest.stationId);
+            if(!station.active) {
+                throw new Error("You cannot add reading to inactive station");
+            }
             this.validateReadingData(addReadingRequest);
             const reading = await this.readingRepository.create(addReadingRequest);
             return this.mapToDTO(reading);
@@ -134,13 +137,13 @@ export class ReadingService {
         }
     }
 
-    public async getLatestByStationId(stationId: string, days: number): Promise<ReadingDTO[]> {
+    public async getLatestByStationId(stationId: string, hours: number = 1): Promise<ReadingDTO[]> {
         try {
             await this.stationRepository.findById(stationId);
-            if (days <= 0) {
-                throw new Error("Number of days must be greater than 0.");
+            if (hours <= 0) {
+                throw new Error("Number of hours must be greater than 0.");
             }
-            const readings = await this.readingRepository.findLatestByStationId(stationId, days);
+            const readings = await this.readingRepository.findLatestByStationId(stationId, hours);
             return readings.map((reading) => this.mapToDTO(reading));
         } catch (error) {
             throw error;

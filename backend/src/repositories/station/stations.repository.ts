@@ -4,6 +4,7 @@ import type {AddStationRequest} from "../../types/types.js";
 export type UpdateStationRequest = Partial<Omit<Station, 'id' | 'createdAt' | 'updatedAt'>>;
 
 export interface IStationRepository {
+    findAll(): Promise<Station[]>;
     findById(id: string): Promise<Station>;
     findByOwnerId(ownerId: string): Promise<Station[]>;
     findByMeshId(meshId: string): Promise<Station[]>;
