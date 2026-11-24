@@ -120,7 +120,6 @@ export class UserService {
 
         return await this.userRepository.delete(userId);
     }
-
     public async updateUserPassword(userId: string, updateUserRequest: UpdateUserRequest): Promise<void> {
         const user = await this.userRepository.findById(userId);
         if (!user.active) {

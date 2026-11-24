@@ -1,6 +1,7 @@
+import express from 'express';
 import 'dotenv/config';
 import { Telegraf } from "telegraf";
-import express from 'express';
+import cors from 'cors';
 import type { MeshDTO, StationDTO } from "./types/types.js";
 import { schedule } from "node-cron";
 import {
@@ -9,14 +10,71 @@ import {
     meshService,
     readingService,
     stationService,
-    telegramService
+    telegramService,
+    userService
 } from "./containers.js";
 import { format } from "date-fns";
+import { UserController } from "./controllers/users.controller.js";
+import { MeshController } from "./controllers/mesh.controller.js";
+import { StationController } from "./controllers/stations.controller.js";
+import { ApiKeyController } from "./controllers/api_keys.controller.js";
+import { ReadingController } from "./controllers/readings.controller.js";
+import { ForecastController } from "./controllers/forecasts.controller.js";
+import { TelegramController } from "./controllers/telegram.controller.js";
+import { errorHandler } from "./controllers/error_handler.js";
+import { initSocket } from "./socket.js";
+import * as http from "node:http";
 
 const app = express();
 
-app.listen(8000, () => {
-    console.log("Server is running on port 8000.");
+app.use(cors());
+app.use(express.json());
+
+const userController = new UserController(userService);
+const meshController = new MeshController(meshService);
+const stationController = new StationController(stationService);
+const apiKeyController = new ApiKeyController(apiKeyService);
+const readingController = new ReadingController(readingService);
+const forecastController = new ForecastController(forecastService);
+const telegramController = new TelegramController(telegramService);
+
+app.use("/api/users", userController.router);
+app.use("/api/meshes", meshController.router);
+app.use("/api/stations", stationController.router);
+app.use("/api/api-keys", apiKeyController.router);
+app.use("/api/readings", readingController.router);
+app.use("/api/forecasts", forecastController.router);
+app.use("/api/telegram-subscriptions", telegramController.router);
+
+app.use(errorHandler);
+
+const httpServer = http.createServer(app);
+const io = initSocket(httpServer);
+
+io.on("connection", (socket) => {
+    console.log(`Socket ${socket.id} connected.`);
+    socket.on("join-station", async (stationId: string) => {
+        try {
+            await stationService.getById(stationId);
+            socket.join(`station:${stationId}`);
+            console.log(`Socket ${socket.id} joined station room:${stationId}`);
+        } catch (err) {
+            console.error(`Socket ${socket.id} failed to join station:${stationId}`, err);
+            socket.emit("station-error", {
+                message: err instanceof Error ? err.message : "Failed to join station room.",
+            });
+        }
+    });
+
+    socket.on("leave-station", (stationId: string) => {
+        socket.leave(`station:${stationId}`);
+        console.log(`Socket ${socket.id} left station room:${stationId}`);
+    });
+});
+
+const PORT = Number(process.env.PORT) || 8000;
+httpServer.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}.`);
 });
 
 const bot = new Telegraf(process.env.TELEGRAM_TOKEN ?? " ");
@@ -302,5 +360,11 @@ schedule('*/5 * * * *', async () => {
     }
 });
 
-process.once('SIGINT', () => bot.stop('SIGINT'));
-process.once('SIGTERM', () => bot.stop('SIGTERM'));
+process.once('SIGINT', () => {
+    bot.stop('SIGINT');
+    httpServer.close();
+});
+process.once('SIGTERM', () => {
+    bot.stop('SIGTERM');
+    httpServer.close();
+});
