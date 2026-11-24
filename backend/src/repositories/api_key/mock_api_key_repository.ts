@@ -42,8 +42,17 @@ export class MockApiKeyRepository implements IApiKeyRepository {
         if (apiKeyEntry.userId !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
-        const revokedApiKeyEntry = { ...apiKeyEntry, revokedAt: new Date() };
+        const revokedApiKeyEntry = { ...apiKeyEntry, revokedAt: new Date(), stationId: null };
         this.apiKeys = this.apiKeys.map((entry) => entry.id === revokedApiKeyEntry.id ? revokedApiKeyEntry : entry);
+        return Promise.resolve(true);
+    }
+
+    hardDelete(id: string): Promise<boolean> {
+        const index = this.apiKeys.findIndex((entry) => entry.id === id);
+        if (index === -1) {
+            return Promise.resolve(false);
+        }
+        this.apiKeys.splice(index, 1);
         return Promise.resolve(true);
     }
 

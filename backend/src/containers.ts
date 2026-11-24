@@ -38,11 +38,11 @@ const forecastRepository: IForecastRepository = new MockForecastRepository();
 //Services
 
 export const apiKeyService: ApiKeyService = new ApiKeyService(apiKeyRepository, userRepository, stationRepository);
-export const meshService: MeshService = new MeshService(meshRepository, userRepository);
+export const meshService: MeshService = new MeshService(meshRepository, userRepository, stationRepository, apiKeyRepository);
 export const readingService: ReadingService = new ReadingService(readingRepository, stationRepository);
-export const stationService: StationService = new StationService(stationRepository, userRepository);
-export const telegramService: TelegramService = new TelegramService(telegramRepository, userRepository);
-export const userService: UserService = new UserService(userRepository);
+export const stationService: StationService = new StationService(stationRepository, userRepository, meshRepository, apiKeyRepository);
+export const telegramService: TelegramService = new TelegramService(telegramRepository);
+export const userService: UserService = new UserService(userRepository, stationRepository, apiKeyRepository, meshRepository);
 export const forecastService: ForecastService = new ForecastService(
   forecastRepository,
   readingRepository,

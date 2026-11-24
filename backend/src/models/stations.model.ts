@@ -5,8 +5,8 @@ export interface Station {
   lng: number;
   elevation: number;
   active: boolean;
-  ownerId: string;
-  meshId: string;
+  ownerId: string | null;
+  meshId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

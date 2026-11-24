@@ -62,12 +62,12 @@ export class MockStationRepository implements IStationRepository {
         return Promise.resolve(stations);
     }
 
-    update(ownerId: string, id: string, data: UpdateStationRequest): Promise<Station> {
+    update(ownerId: string | null, id: string, data: UpdateStationRequest): Promise<Station> {
         const station = this.stations.find((s) => s.id === id);
         if (!station) {
             throw new Error(`Station ${id} not found`);
         }
-        if(station.ownerId !== ownerId) {
+        if (ownerId !== null && station.ownerId !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
         const updatedStation: Station = {
