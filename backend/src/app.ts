@@ -5,38 +5,31 @@ import cors from 'cors';
 import type { MeshDTO, StationDTO } from "./types/types.js";
 import { schedule } from "node-cron";
 import {
+    apiKeyController,
     apiKeyService,
+    forecastController,
     forecastService,
+    meshController,
     meshService,
+    readingController,
     readingService,
+    stationController,
     stationService,
+    telegramController,
     telegramService,
-    userService
+    userController,
 } from "./containers.js";
 import { format } from "date-fns";
-import { UserController } from "./controllers/users.controller.js";
-import { MeshController } from "./controllers/mesh.controller.js";
-import { StationController } from "./controllers/stations.controller.js";
-import { ApiKeyController } from "./controllers/api_keys.controller.js";
-import { ReadingController } from "./controllers/readings.controller.js";
-import { ForecastController } from "./controllers/forecasts.controller.js";
-import { TelegramController } from "./controllers/telegram.controller.js";
 import { errorHandler } from "./controllers/error_handler.js";
 import { initSocket } from "./socket.js";
 import * as http from "node:http";
+import {connectToDb} from "./database/connection.js";
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
-
-const userController = new UserController(userService);
-const meshController = new MeshController(meshService);
-const stationController = new StationController(stationService);
-const apiKeyController = new ApiKeyController(apiKeyService);
-const readingController = new ReadingController(readingService);
-const forecastController = new ForecastController(forecastService);
-const telegramController = new TelegramController(telegramService);
+connectToDb();
 
 app.use("/api/users", userController.router);
 app.use("/api/meshes", meshController.router);
