@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import type { StationService } from "../services/stations.service.js";
 import type { UpdateStationRequest } from "../repositories/station/stations.repository.js";
 import { AddStationSchema, UpdateStationSchema } from "../types/types.js";
-import { HttpError } from "./error_handler.js";
+import { verifyToken } from "../middleware/auth.middleware.js";
 
 export class StationController {
     public readonly router: Router;
@@ -13,23 +13,11 @@ export class StationController {
     }
 
     private initializeRoutes(): void {
-        this.router.get("/", this.getStations);
-        this.router.get("/:id", this.getById);
-        this.router.post("/", this.create);
-        this.router.put("/:id", this.update);
-        this.router.delete("/:id", this.delete);
-    }
-
-    private extractOwnerId(req: Request): string {
-        const ownerId =
-            (req.headers["x-user-id"] as string | undefined) ??
-            (req.body?.ownerId as string | undefined) ??
-            (req.query.ownerId as string | undefined);
-
-        if (!ownerId) {
-            throw new HttpError(400, "ownerId is required (in body, query, or x-user-id header).");
-        }
-        return ownerId;
+        this.router.get("/", verifyToken, this.getStations);
+        this.router.get("/:id", verifyToken, this.getById);
+        this.router.post("/", verifyToken, this.create);
+        this.router.put("/:id", verifyToken, this.update);
+        this.router.delete("/:id", verifyToken, this.delete);
     }
 
     public getStations = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -64,7 +52,7 @@ export class StationController {
 
     public create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const ownerId = this.extractOwnerId(req);
+            const ownerId = req.access_token!.userId;
             const parsed = AddStationSchema.parse({ body: req.body });
             const created = await this.stationService.create(ownerId, parsed.body);
             res.status(201).json(created);
@@ -76,7 +64,6 @@ export class StationController {
     public update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
-            const ownerId = this.extractOwnerId(req);
             const parsed = UpdateStationSchema.parse({ body: req.body });
             const updateData: UpdateStationRequest = {
                 ...(parsed.body.name !== undefined && { name: parsed.body.name }),
@@ -85,7 +72,7 @@ export class StationController {
                 ...(parsed.body.elevation !== undefined && { elevation: parsed.body.elevation }),
                 ...(parsed.body.meshId !== undefined && { meshId: parsed.body.meshId }),
             };
-            const updated = await this.stationService.update(ownerId, id, updateData);
+            const updated = await this.stationService.update(id, req.access_token!, updateData);
             res.status(200).json(updated);
         } catch (error) {
             next(error);
@@ -95,8 +82,7 @@ export class StationController {
     public delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
-            const ownerId = this.extractOwnerId(req);
-            await this.stationService.delete(ownerId, id);
+            await this.stationService.delete(id, req.access_token!);
             res.status(204).send();
         } catch (error) {
             next(error);

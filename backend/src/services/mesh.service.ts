@@ -2,7 +2,7 @@ import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
 import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
-import type { CreateMeshRequest, MeshDTO, UpdateMeshRequest } from "../types/types.js";
+import type { CreateMeshRequest, JwtPayload, MeshDTO, UpdateMeshRequest } from "../types/types.js";
 
 export class MeshService {
     constructor(
@@ -58,13 +58,18 @@ export class MeshService {
         }
     }
 
-    public async update(ownerId: string, id: string, updateMeshRequest: UpdateMeshRequest): Promise<MeshDTO> {
+    public async update(id: string, accessToken: JwtPayload, updateMeshRequest: UpdateMeshRequest): Promise<MeshDTO> {
         try {
-            const user = await this.userRepository.findById(ownerId);
+            const user = await this.userRepository.findById(accessToken.userId);
             if (!user.active) {
                 throw new Error("Inactive user cannot update a mesh.");
             }
-            const updatedMesh = await this.meshRepository.update(ownerId, id, updateMeshRequest);
+            const mesh = await this.meshRepository.findById(id);
+            if (mesh.ownerId !== accessToken.userId && accessToken.role !== "admin") {
+                throw new Error("You do not have permission to edit this resource.");
+            }
+
+            const updatedMesh = await this.meshRepository.update(mesh.ownerId, id, updateMeshRequest);
             return {
                 id: updatedMesh.id,
                 name: updatedMesh.name,
@@ -76,12 +81,15 @@ export class MeshService {
         }
     }
 
-    public async delete(ownerId: string, id: string): Promise<boolean> {
+    public async delete(id: string, accessToken: JwtPayload): Promise<boolean> {
         try {
-            await this.userRepository.findById(ownerId);
+            const user = await this.userRepository.findById(accessToken.userId);
+            if (!user.active) {
+                throw new Error("Inactive user cannot delete a mesh.");
+            }
             const mesh = await this.meshRepository.findById(id);
-            if (mesh.ownerId !== ownerId) {
-                throw new Error("You are not allowed to edit this resource.");
+            if (mesh.ownerId !== accessToken.userId && accessToken.role !== "admin") {
+                throw new Error("You do not have permission to edit this resource.");
             }
 
             if (this.stationRepository) {
@@ -102,7 +110,7 @@ export class MeshService {
                 }
             }
 
-            return await this.meshRepository.delete(ownerId, id);
+            return await this.meshRepository.delete(mesh.ownerId, id);
         } catch (error) {
             throw error;
         }

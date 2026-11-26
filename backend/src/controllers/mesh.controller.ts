@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import type { MeshService } from "../services/mesh.service.js";
 import { CreateMeshSchema, UpdateMeshSchema } from "../types/types.js";
-import { HttpError } from "./error_handler.js";
+import { verifyToken } from "../middleware/auth.middleware.js";
 
 export class MeshController {
     public readonly router: Router;
@@ -12,23 +12,11 @@ export class MeshController {
     }
 
     private initializeRoutes(): void {
-        this.router.get("/", this.getAll);
-        this.router.get("/:id", this.getById);
-        this.router.post("/", this.create);
-        this.router.put("/:id", this.update);
-        this.router.delete("/:id", this.delete);
-    }
-
-    private extractOwnerId(req: Request): string {
-        const ownerId =
-            (req.headers["x-user-id"] as string | undefined) ??
-            (req.body?.ownerId as string | undefined) ??
-            (req.query.ownerId as string | undefined);
-
-        if (!ownerId) {
-            throw new HttpError(400, "ownerId is required (in body, query, or x-user-id header).");
-        }
-        return ownerId;
+        this.router.get("/", verifyToken, this.getAll);
+        this.router.get("/:id", verifyToken, this.getById);
+        this.router.post("/", verifyToken, this.create);
+        this.router.put("/:id", verifyToken, this.update);
+        this.router.delete("/:id", verifyToken, this.delete);
     }
 
     public getAll = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -52,7 +40,7 @@ export class MeshController {
 
     public create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const ownerId = this.extractOwnerId(req);
+            const ownerId = req.access_token!.userId;
             const parsed = CreateMeshSchema.parse({ body: req.body });
             const created = await this.meshService.create(ownerId, parsed.body);
             res.status(201).json(created);
@@ -64,9 +52,8 @@ export class MeshController {
     public update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
-            const ownerId = this.extractOwnerId(req);
             const parsed = UpdateMeshSchema.parse({ body: req.body });
-            const updated = await this.meshService.update(ownerId, id, parsed.body);
+            const updated = await this.meshService.update(id, req.access_token!, parsed.body);
             res.status(200).json(updated);
         } catch (error) {
             next(error);
@@ -76,8 +63,7 @@ export class MeshController {
     public delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
-            const ownerId = this.extractOwnerId(req);
-            await this.meshService.delete(ownerId, id);
+            await this.meshService.delete(id, req.access_token!);
             res.status(204).send();
         } catch (error) {
             next(error);

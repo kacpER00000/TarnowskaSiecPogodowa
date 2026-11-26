@@ -1,6 +1,6 @@
 import type { IStationRepository, UpdateStationRequest } from "../repositories/station/stations.repository.js";
 import type { Station } from "../models/stations.model.js";
-import type { AddStationRequest, StationDTO } from "../types/types.js";
+import type { AddStationRequest, JwtPayload, StationDTO } from "../types/types.js";
 import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
@@ -84,15 +84,15 @@ export class StationService {
         }
     }
 
-    public async update(ownerId: string, id: string, updateStationRequest: UpdateStationRequest): Promise<StationDTO> {
+    public async update(id: string, accessToken: JwtPayload, updateStationRequest: UpdateStationRequest): Promise<StationDTO> {
         try {
-            const user = await this.userRepository.findById(ownerId);
+            const user = await this.userRepository.findById(accessToken.userId);
             if (!user.active) {
                 throw new Error("Inactive user cannot update a station.");
             }
             const existingStation = await this.stationRepository.findById(id);
-            if (existingStation.ownerId !== ownerId) {
-                throw new Error("You are not allowed to edit this resource.");
+            if (existingStation.ownerId !== accessToken.userId && accessToken.role !== "admin") {
+                throw new Error("You do not have permission to edit this resource.");
             }
 
             const dataToUpdate: UpdateStationRequest = { ...updateStationRequest };
@@ -129,7 +129,7 @@ export class StationService {
                 }
             }
 
-            const updatedStation = await this.stationRepository.update(ownerId, id, dataToUpdate);
+            const updatedStation = await this.stationRepository.update(existingStation.ownerId, id, dataToUpdate);
             return this.mapToDTO(updatedStation);
         } catch (error) {
             throw error;
@@ -137,12 +137,15 @@ export class StationService {
     }
 
     // Soft delete stacji (zachowujemy rekord dla historii readings, ale dezaktywujemy stację i unieważniamy jej klucze API)
-    public async delete(ownerId: string, id: string): Promise<boolean> {
+    public async delete(id: string, accessToken: JwtPayload): Promise<boolean> {
         try {
-            await this.userRepository.findById(ownerId);
+            const user = await this.userRepository.findById(accessToken.userId);
+            if (!user.active) {
+                throw new Error("Inactive user cannot delete a station.");
+            }
             const station = await this.stationRepository.findById(id);
-            if (station.ownerId !== ownerId) {
-                throw new Error("You are not allowed to edit this resource.");
+            if (station.ownerId !== accessToken.userId && accessToken.role !== "admin") {
+                throw new Error("You do not have permission to edit this resource.");
             }
 
             if (this.apiKeyRepository) {
@@ -154,7 +157,7 @@ export class StationService {
                 }
             }
 
-            return await this.stationRepository.delete(ownerId, id);
+            return await this.stationRepository.delete(station.ownerId, id);
         } catch (error) {
             throw error;
         }

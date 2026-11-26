@@ -10,5 +10,5 @@ export interface IStationRepository {
     findByMeshId(meshId: string): Promise<Station[]>;
     create(ownerId: string, data: AddStationRequest): Promise<Station>;
     update(ownerId: string | null, id: string, data: UpdateStationRequest): Promise<Station>;
-    delete(ownerId: string, id: string): Promise<boolean>;
+    delete(ownerId: string | null, id: string): Promise<boolean>;
 }

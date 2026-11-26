@@ -27,12 +27,12 @@ export class MockStationRepository implements IStationRepository {
         return Promise.resolve(station);
     }
 
-    delete(ownerId: string, id: string): Promise<boolean> {
+    delete(ownerId: string | null, id: string): Promise<boolean> {
         const station: Station | undefined = this.stations.find((s) => s.id === id);
         if (!station) {
             throw new Error(`Station ${id} not found`);
         }
-        if (station.ownerId !== ownerId) {
+        if (ownerId !== null && station.ownerId !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
         const updatedStation  = {...station, active: false};

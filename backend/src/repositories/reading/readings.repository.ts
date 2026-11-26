@@ -7,5 +7,5 @@ export interface IReadingRepository {
     findByStationId(stationId: string): Promise<Reading[]>;
     findLatestByStationId(stationId: string, hours: number): Promise<Reading[]>;
     findByStationIdAndDatesBetween(stationId: string, startDate: Date, endDate?: Date): Promise<Reading[]>;
-    create(data: AddReadingRequest): Promise<Reading>;
+    create(stationId: string, data: AddReadingRequest): Promise<Reading>;
 }

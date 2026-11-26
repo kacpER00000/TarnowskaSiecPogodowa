@@ -13,7 +13,6 @@ export class ForecastController {
     private initializeRoutes(): void {
         this.router.get("/latest", this.getLatest);
         this.router.get("/range", this.getBetweenDates);
-        this.router.post("/generate", this.generate);
     }
 
     public getLatest = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -45,15 +44,6 @@ export class ForecastController {
 
             const forecasts = await this.forecastService.getForecastsBetween(parsedStart, parsedEnd);
             res.status(200).json(forecasts);
-        } catch (error) {
-            next(error);
-        }
-    };
-
-    public generate = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
-        try {
-            const generated = await this.forecastService.generateNewForecast();
-            res.status(201).json(generated);
         } catch (error) {
             next(error);
         }

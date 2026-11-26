@@ -43,7 +43,7 @@ export class MongooseStationRepository implements IStationRepository {
         return this.mapToModel(createdStation.toObject());
     }
 
-    public async delete(ownerId: string, id: string): Promise<boolean> {
+    public async delete(ownerId: string | null, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) {
             throw new Error(`Station ${id} not found`);
         }
@@ -51,7 +51,7 @@ export class MongooseStationRepository implements IStationRepository {
         if (!station) {
             throw new Error(`Station ${id} not found`);
         }
-        if (station.ownerId?.toString() !== ownerId) {
+        if (ownerId !== null && station.ownerId?.toString() !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
 

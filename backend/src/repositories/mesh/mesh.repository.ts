@@ -7,6 +7,6 @@ export interface IMeshRepository {
     findAll(): Promise<Mesh[]>;
     findById(id: string): Promise<Mesh>;
     create(ownerId: string, data: CreateMeshRequest): Promise<Mesh>;
-    update(ownerId: string, id: string, data: UpdateMeshRequest): Promise<Mesh>;
-    delete(ownerId: string, id: string): Promise<boolean>;
+    update(ownerId: string | null, id: string, data: UpdateMeshRequest): Promise<Mesh>;
+    delete(ownerId: string | null, id: string): Promise<boolean>;
 }

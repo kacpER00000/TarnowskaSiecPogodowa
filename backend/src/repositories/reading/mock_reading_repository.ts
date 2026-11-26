@@ -11,10 +11,11 @@ export class MockReadingRepository implements IReadingRepository {
         MockReadingRepository.numOfReadings = Math.max(MockReadingRepository.numOfReadings, readings.length);
     }
 
-    create(data: AddReadingRequest): Promise<Reading> {
+    create(stationId: string, data: AddReadingRequest): Promise<Reading> {
         MockReadingRepository.numOfReadings++;
         const reading: Reading = {
             id: MockReadingRepository.numOfReadings.toString(),
+            stationId,
             ...data,
             createdAt: new Date()
         };

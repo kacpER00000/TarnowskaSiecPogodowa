@@ -1,7 +1,7 @@
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
 import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
-import type { ApiKeyDTO, CreateApiKeyRequest } from "../types/types.js";
+import type { ApiKeyDTO, JwtPayload } from "../types/types.js";
 import type { ApiKey } from "../models/api_keys.model.js";
 
 export class ApiKeyService {
@@ -37,8 +37,11 @@ export class ApiKeyService {
         }
     }
 
-    public async getAll(): Promise<ApiKeyDTO[]> {
+    public async getAll(accessToken?: JwtPayload): Promise<ApiKeyDTO[]> {
         try {
+            if (accessToken && accessToken.role !== "admin") {
+                throw new Error("You do not have permission to view this resource.");
+            }
             const apiKeys = await this.apiKeyRepository.findAll();
             return apiKeys.map((apiKey) => this.mapToDTO(apiKey));
         } catch (error) {
@@ -46,9 +49,12 @@ export class ApiKeyService {
         }
     }
 
-    public async getById(id: string): Promise<ApiKeyDTO> {
+    public async getById(id: string, accessToken: JwtPayload): Promise<ApiKeyDTO> {
         try {
             const apiKey = await this.apiKeyRepository.findById(id);
+            if (apiKey.userId !== accessToken.userId && accessToken.role !== "admin") {
+                throw new Error("You do not have permission to view this resource.");
+            }
             return this.mapToDTO(apiKey);
         } catch (error) {
             throw error;
@@ -64,8 +70,19 @@ export class ApiKeyService {
         }
     }
 
-    public async getByStationId(stationId: string): Promise<ApiKeyDTO[]> {
+    public async markAsUsed(ownerId: string, id: string): Promise<void> {
         try {
+            await this.apiKeyRepository.update(ownerId, id, { lastUsedAt: new Date() });
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    public async getByStationId(stationId: string, accessToken: JwtPayload): Promise<ApiKeyDTO[]> {
+        try {
+            if (accessToken.role !== "admin") {
+                throw new Error("You do not have permission to view this resource.");
+            }
             const apiKeys = await this.apiKeyRepository.findByStationId(stationId);
             return apiKeys.map((apiKey) => this.mapToDTO(apiKey));
         } catch (error) {
@@ -73,8 +90,11 @@ export class ApiKeyService {
         }
     }
 
-    public async getByUserId(userId: string): Promise<ApiKeyDTO[]> {
+    public async getByUserId(userId: string, accessToken: JwtPayload): Promise<ApiKeyDTO[]> {
         try {
+            if (accessToken.role !== "admin" && userId !== accessToken.userId) {
+                throw new Error("You do not have permission to view this resource.");
+            }
             await this.userRepository.findById(userId);
             const apiKeys = await this.apiKeyRepository.findByUserId(userId);
             return apiKeys.map((apiKey) => this.mapToDTO(apiKey));
@@ -124,20 +144,21 @@ export class ApiKeyService {
         }
     }
 
-    public async revoke(ownerId: string, id: string): Promise<boolean> {
+    public async revoke(id: string, accessToken: JwtPayload): Promise<boolean> {
         try {
-            await this.userRepository.findById(ownerId);
             const apiKey = await this.apiKeyRepository.findById(id);
-            if (apiKey.userId !== ownerId) {
-                throw new Error("You are not allowed to edit this resource.");
+            const isAdmin = accessToken.role === "admin";
+
+            if (apiKey.userId !== accessToken.userId && !isAdmin) {
+                throw new Error("You do not have permission to edit this resource.");
             }
             if (apiKey.revokedAt) {
                 throw new Error("API key is already revoked.");
             }
             if (apiKey.stationId) {
-                await this.stationRepository.update(ownerId, apiKey.stationId, { active: false });
+                await this.stationRepository.update(apiKey.userId, apiKey.stationId, { active: false });
             }
-            return await this.apiKeyRepository.delete(ownerId, id);
+            return await this.apiKeyRepository.delete(apiKey.userId, id);
         } catch (error) {
             throw error;
         }

@@ -125,7 +125,6 @@ export interface StationDTO {
 
 export const AddReadingSchema = z.object({
     body: z.object({
-        stationId: z.string(),
         temperature: z.number(),
         feelTemperature: z.number(),
         pressure: z.number(),
@@ -193,5 +192,11 @@ export interface ForecastDTO {
     predictions: WeatherPrediction[];
 }
 
+export interface JwtPayload {
+    userId: string;
+    role: string;
+}
 
-
+export interface LoggedUserDTO extends UserDTO {
+    role: string;
+}

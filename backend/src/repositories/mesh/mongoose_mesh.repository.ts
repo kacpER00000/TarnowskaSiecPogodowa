@@ -30,7 +30,7 @@ export class MongooseMeshRepository implements IMeshRepository {
         return this.mapToModel(createdMesh.toObject());
     }
 
-    public async delete(ownerId: string, id: string): Promise<boolean> {
+    public async delete(ownerId: string | null, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) {
             throw new Error("Mesh does not exist.");
         }
@@ -38,7 +38,7 @@ export class MongooseMeshRepository implements IMeshRepository {
         if (!mesh) {
             throw new Error("Mesh does not exist.");
         }
-        if (mesh.ownerId?.toString() !== ownerId) {
+        if (ownerId !== null && mesh.ownerId?.toString() !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
         await MeshModel.findByIdAndDelete(id);
@@ -61,7 +61,7 @@ export class MongooseMeshRepository implements IMeshRepository {
         return this.mapToModel(mesh);
     }
 
-    public async update(ownerId: string, id: string, data: UpdateMeshRequest): Promise<Mesh> {
+    public async update(ownerId: string | null, id: string, data: UpdateMeshRequest): Promise<Mesh> {
         if (!isValidObjectId(id)) {
             throw new Error("Mesh does not exist.");
         }
@@ -69,7 +69,7 @@ export class MongooseMeshRepository implements IMeshRepository {
         if (!mesh) {
             throw new Error("Mesh does not exist.");
         }
-        if (mesh.ownerId?.toString() !== ownerId) {
+        if (ownerId !== null && mesh.ownerId?.toString() !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
 

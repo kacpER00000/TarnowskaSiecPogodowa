@@ -114,14 +114,14 @@ export class ReadingService {
         }
     }
 
-    public async create(addReadingRequest: AddReadingRequest): Promise<ReadingDTO> {
+    public async create(stationId: string, addReadingRequest: AddReadingRequest): Promise<ReadingDTO> {
         try {
-            const station = await this.stationRepository.findById(addReadingRequest.stationId);
+            const station = await this.stationRepository.findById(stationId);
             if(!station.active) {
                 throw new Error("You cannot add reading to inactive station");
             }
             this.validateReadingData(addReadingRequest);
-            const reading = await this.readingRepository.create(addReadingRequest);
+            const reading = await this.readingRepository.create(stationId, addReadingRequest);
             const readingDTO = this.mapToDTO(reading);
             getIO()?.to(`station:${station.id}`).emit("reading", readingDTO);
             return readingDTO;

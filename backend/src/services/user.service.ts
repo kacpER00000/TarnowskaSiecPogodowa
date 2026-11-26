@@ -2,9 +2,10 @@ import type { IUserRepository, UpdateUserDTO } from "../repositories/user/users.
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
 import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
-import type { RegisterUserRequest, UpdateUserRequest, UserDTO, UserListDTO } from "../types/types.js";
+import type { LoggedUserDTO, RegisterUserRequest, UpdateUserRequest, UserDTO, UserListDTO } from "../types/types.js";
 import { format } from "date-fns";
 import { compare, genSalt, hash } from "bcryptjs";
+import type { JwtPayload } from "jsonwebtoken";
 
 export class UserService {
     private readonly PAGE_SIZE = 10;
@@ -30,7 +31,10 @@ export class UserService {
         }
     }
 
-    public async getUserInfo(userId: string): Promise<UserDTO> {
+    public async getUserInfo(userId: string, access_token: JwtPayload): Promise<UserDTO> {
+        if(userId !== access_token.userId && access_token.role !== 'admin'){
+            throw new Error("You do not have permission to view this resource.");
+        }
         try {
             const user = await this.userRepository.findById(userId);
             return {
@@ -64,7 +68,10 @@ export class UserService {
         }
     }
 
-    public async changeUserActiveStatus(userId: string, status: boolean): Promise<void> {
+    public async changeUserActiveStatus(userId: string, access_token: JwtPayload, status: boolean): Promise<void> {
+        if(userId !== access_token.userId && access_token.role !== 'admin'){
+            throw new Error("You do not have permission to edit this resource.");
+        }
         await this.userRepository.findById(userId);
         await this.userRepository.update(userId, { active: status });
 
@@ -73,7 +80,10 @@ export class UserService {
         }
     }
 
-    public async deleteUser(userId: string): Promise<boolean> {
+    public async deleteUser(userId: string, access_token: JwtPayload): Promise<boolean> {
+        if(userId !== access_token.userId && access_token.role !== 'admin'){
+            throw new Error("You do not have permission to edit this resource.");
+        }
         await this.userRepository.findById(userId);
 
         if (this.apiKeyRepository) {
@@ -120,7 +130,10 @@ export class UserService {
 
         return await this.userRepository.delete(userId);
     }
-    public async updateUserPassword(userId: string, updateUserRequest: UpdateUserRequest): Promise<void> {
+    public async updateUserPassword(userId: string, access_token: JwtPayload, updateUserRequest: UpdateUserRequest): Promise<void> {
+        if(userId !== access_token.userId && access_token.role !== 'admin'){
+            throw new Error("You do not have permission to view this resource.");
+        }
         const user = await this.userRepository.findById(userId);
         if (!user.active) {
             throw new Error("Inactive user cannot update profile.");
@@ -167,7 +180,7 @@ export class UserService {
         await this.userRepository.update(userId, updateData);
     }
 
-    public async getUserByLoginAndPassword(login: string, password: string): Promise<UserDTO | null> {
+    public async getUserByLoginAndPassword(login: string, password: string): Promise<LoggedUserDTO | null> {
         try {
             const user = await this.userRepository.findByLogin(login);
             if (!user.active) {
@@ -180,6 +193,7 @@ export class UserService {
                     login: user.login,
                     email: user.email,
                     birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
+                    role: user.role
                 }
                 : null;
         } catch (error) {
