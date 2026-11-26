@@ -20,7 +20,7 @@ export function resolveStatusCode(error: unknown): number {
         if (msg.includes("not found") || msg.includes("does not exist")) {
             return 404;
         }
-        if (msg.includes("not allowed") || msg.includes("inactive")) {
+        if (msg.includes("not allowed") || msg.includes("inactive") || msg.includes("permission")) {
             return 403;
         }
         if (msg.includes("already ")) {

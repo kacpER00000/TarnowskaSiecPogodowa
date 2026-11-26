@@ -28,14 +28,14 @@ export class MongooseReadingRepository implements IReadingRepository {
         };
     }
 
-    public async create(data: AddReadingRequest): Promise<Reading> {
-        if (!isValidObjectId(data.stationId)) {
+    public async create(stationId: string, data: AddReadingRequest): Promise<Reading> {
+        if (!isValidObjectId(stationId)) {
             throw new Error("Invalid stationId.");
         }
 
         const created = await ReadingModel.create({
             ...data,
-            stationId: new Types.ObjectId(data.stationId),
+            stationId: new Types.ObjectId(stationId),
         });
 
         return this.mapToModel(created.toObject());

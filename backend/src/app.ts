@@ -7,6 +7,7 @@ import { schedule } from "node-cron";
 import {
     apiKeyController,
     apiKeyService,
+    authController,
     forecastController,
     forecastService,
     meshController,
@@ -15,7 +16,6 @@ import {
     readingService,
     stationController,
     stationService,
-    telegramController,
     telegramService,
     userController,
 } from "./containers.js";
@@ -24,20 +24,22 @@ import { errorHandler } from "./controllers/error_handler.js";
 import { initSocket } from "./socket.js";
 import * as http from "node:http";
 import {connectToDb} from "./database/connection.js";
+import cookieParser from "cookie-parser";
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use(cookieParser());
 connectToDb();
 
+app.use("/api/auth", authController.router);
 app.use("/api/users", userController.router);
 app.use("/api/meshes", meshController.router);
 app.use("/api/stations", stationController.router);
 app.use("/api/api-keys", apiKeyController.router);
 app.use("/api/readings", readingController.router);
 app.use("/api/forecasts", forecastController.router);
-app.use("/api/telegram-subscriptions", telegramController.router);
 
 app.use(errorHandler);
 
@@ -284,7 +286,7 @@ schedule('* * * * * *', async () => {
     for (const apiKeyEntry of apiKeys) {
         if (!apiKeyEntry.revokedAt && apiKeyEntry.expiresAt.getTime() <= now) {
             try {
-                await apiKeyService.revoke(apiKeyEntry.userId, apiKeyEntry.id);
+                await apiKeyService.revoke(apiKeyEntry.id, { userId: apiKeyEntry.userId, role: "admin" });
             } catch (err) {
                 console.error(err);
             }
@@ -331,8 +333,7 @@ schedule('*/5 * * * *', async () => {
             const windGustSpeed = Number((windCurrentSpeed + randomBetween(0.5, 5, 1)).toFixed(1));
             const isRaining = Math.random() < 0.25;
 
-            await readingService.create({
-                stationId: station.id,
+            await readingService.create(station.id, {
                 temperature,
                 feelTemperature,
                 pressure: randomBetween(995, 1028, 0),

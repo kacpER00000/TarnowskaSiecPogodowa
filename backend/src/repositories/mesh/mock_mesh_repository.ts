@@ -23,12 +23,12 @@ export class MockMeshRepository implements IMeshRepository {
         return Promise.resolve(mesh);
     }
 
-    delete(ownerId: string, id: string): Promise<boolean> {
+    delete(ownerId: string | null, id: string): Promise<boolean> {
         const mesh: Mesh | undefined = this.meshes.find((m) => m.id === id);
         if (!mesh) {
             throw new Error("Mesh does not exists.");
         }
-        if(mesh.ownerId !== ownerId) {
+        if (ownerId !== null && mesh.ownerId !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
         this.meshes.splice(this.meshes.indexOf(mesh), 1);
@@ -47,12 +47,12 @@ export class MockMeshRepository implements IMeshRepository {
         return Promise.resolve(mesh);
     }
 
-    update(ownerId: string, id: string, data: UpdateMesh): Promise<Mesh> {
+    update(ownerId: string | null, id: string, data: UpdateMesh): Promise<Mesh> {
         const mesh = this.meshes.find((m) => m.id === id);
         if (!mesh) {
             throw new Error("Mesh does not exists.");
         }
-        if(mesh.ownerId !== ownerId) {
+        if (ownerId !== null && mesh.ownerId !== ownerId) {
             throw new Error("You are not allowed to edit this resource.");
         }
         const updatedMesh: Mesh = {

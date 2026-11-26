@@ -2,11 +2,12 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import type { ReadingService } from "../services/readings.service.js";
 import { AddReadingSchema } from "../types/types.js";
 import { HttpError } from "./error_handler.js";
+import type { ApiKeyService } from "../services/api_keys.service.js";
 
 export class ReadingController {
     public readonly router: Router;
 
-    constructor(private readonly readingService: ReadingService) {
+    constructor(private readonly readingService: ReadingService, private readonly apiKeyService: ApiKeyService) {
         this.router = Router();
         this.initializeRoutes();
     }
@@ -16,6 +17,14 @@ export class ReadingController {
         this.router.get("/station/:stationId/latest", this.getLatestByStationId);
         this.router.get("/station/:stationId/range", this.getByDatesBetween);
         this.router.post("/", this.create);
+    }
+
+    private extractApiKey(req: Request): string {
+        const apiKey = req.headers["x-api-key"] as string | undefined;
+        if (!apiKey) {
+            throw new HttpError(401, "API key is required to send a reading.");
+        }
+        return apiKey;
     }
 
     public getByStationId = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -71,8 +80,18 @@ export class ReadingController {
 
     public create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
+            const apiKey = this.extractApiKey(req);
+            const apiKeyEntry = await this.apiKeyService.getByApiKey(apiKey);
+            if (
+                apiKeyEntry.revokedAt ||
+                !apiKeyEntry.stationId ||
+                new Date(apiKeyEntry.expiresAt).getTime() <= Date.now()
+            ) {
+                throw new HttpError(403, "Provided API key is invalid, expired, or revoked.");
+            }
             const parsed = AddReadingSchema.parse({ body: req.body });
-            const created = await this.readingService.create(parsed.body);
+            const created = await this.readingService.create(apiKeyEntry.stationId, parsed.body);
+            await this.apiKeyService.markAsUsed(apiKeyEntry.userId, apiKeyEntry.id);
             res.status(201).json(created);
         } catch (error) {
             next(error);
