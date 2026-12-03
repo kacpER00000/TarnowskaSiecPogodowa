@@ -47,3 +47,4 @@ Celem projektu jest stworzenie aplikacji webowej, działającej w przeglądarce,
 - **[Diagram ERD](/docs/erd.svg)**
 - **[Diagram przypadków użycia use case](/docs/diagram_przypadkow_uzycia.png)**
 - **[Opis tematu projektu](/docs/topic-selection.md)**
+- **[Projekt interfejsu użytkownika](https://www.figma.com/design/PKcGCpzcI1lfbIbRVv01gW/stacja-pogodowa?node-id=0-1&t=sAyhfenraw0tQkLc-1)**
