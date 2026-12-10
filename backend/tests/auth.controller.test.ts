@@ -46,7 +46,7 @@ describe("AuthController (/api/auth)", () => {
 
         assert.equal(res.status, 400);
         const body = (await res.json()) as { error: string };
-        assert.equal(body.error, "Validation Error");
+        assert.equal(body.error, "Błąd walidacji");
     });
 
     it("POST /api/auth - returns 409 on duplicate email address", async () => {

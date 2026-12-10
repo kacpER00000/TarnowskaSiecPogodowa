@@ -1,13 +1,93 @@
 import { isValidObjectId, Types } from "mongoose";
 import type { IStationRepository, UpdateStationRequest } from "./stations.repository.js";
 import type { Station } from "../../models/stations.model.js";
+import type { User } from "../../models/users.model.js";
+import type { Mesh } from "../../models/mesh.model.js";
 import type { AddStationRequest } from "../../types/types.js";
 import { StationModel, type IStationDocument } from "../../schemas/stations.schema.js";
+import type { IUserDocument } from "../../schemas/users.schema.js";
+import type { IMeshDocument } from "../../schemas/mesh.schema.js";
 
 type LeanStation = IStationDocument & { _id: Types.ObjectId };
+type PopulatedUserDoc = IUserDocument & { _id: Types.ObjectId };
+type PopulatedMeshDoc = Omit<IMeshDocument, "ownerId"> & {
+    _id: Types.ObjectId;
+    ownerId: PopulatedUserDoc | Types.ObjectId | null;
+};
+type PopulatedLeanStation = Omit<IStationDocument, "ownerId" | "meshId"> & {
+    _id: Types.ObjectId;
+    ownerId: PopulatedUserDoc | Types.ObjectId | null;
+    meshId: PopulatedMeshDoc | Types.ObjectId | null;
+};
+
+const STATION_POPULATE = [
+    { path: "ownerId" },
+    { path: "meshId", populate: { path: "ownerId" } },
+];
+
+function isPopulatedUser(value: PopulatedUserDoc | Types.ObjectId | null): value is PopulatedUserDoc {
+    return value !== null && !(value instanceof Types.ObjectId) && "login" in value;
+}
+
+function isPopulatedMesh(value: PopulatedMeshDoc | Types.ObjectId | null): value is PopulatedMeshDoc {
+    return value !== null && !(value instanceof Types.ObjectId) && "name" in value;
+}
 
 export class MongooseStationRepository implements IStationRepository {
-    private mapToModel(doc: LeanStation): Station {
+    private mapToModel(doc: PopulatedLeanStation): Station {
+        let ownerId: string | null = null;
+        let owner: User | null = null;
+
+        if (isPopulatedUser(doc.ownerId)) {
+            ownerId = doc.ownerId._id.toString();
+            owner = {
+                id: doc.ownerId._id.toString(),
+                email: doc.ownerId.email,
+                login: doc.ownerId.login,
+                passwordHash: doc.ownerId.passwordHash,
+                birthdate: doc.ownerId.birthdate,
+                role: doc.ownerId.role,
+                active: doc.ownerId.active,
+            };
+        } else if (doc.ownerId) {
+            ownerId = doc.ownerId.toString();
+        }
+
+        let meshId: string | null = null;
+        let mesh: Mesh | null = null;
+
+        if (isPopulatedMesh(doc.meshId)) {
+            meshId = doc.meshId._id.toString();
+            let meshOwnerId: string | null = null;
+            let meshOwner: User | null = null;
+            if (isPopulatedUser(doc.meshId.ownerId)) {
+                meshOwnerId = doc.meshId.ownerId._id.toString();
+                meshOwner = {
+                    id: doc.meshId.ownerId._id.toString(),
+                    email: doc.meshId.ownerId.email,
+                    login: doc.meshId.ownerId.login,
+                    passwordHash: doc.meshId.ownerId.passwordHash,
+                    birthdate: doc.meshId.ownerId.birthdate,
+                    role: doc.meshId.ownerId.role,
+                    active: doc.meshId.ownerId.active,
+                };
+            } else if (doc.meshId.ownerId) {
+                meshOwnerId = doc.meshId.ownerId.toString();
+            }
+
+            mesh = {
+                id: doc.meshId._id.toString(),
+                name: doc.meshId.name,
+                description: doc.meshId.description,
+                ownerId: meshOwnerId,
+                owner: meshOwner,
+                createdAt: doc.meshId.createdAt,
+                updatedAt: doc.meshId.updatedAt,
+            };
+        } else if (doc.meshId) {
+            meshId = doc.meshId.toString();
+        }
+
         return {
             id: doc._id.toString(),
             name: doc.name,
@@ -15,8 +95,10 @@ export class MongooseStationRepository implements IStationRepository {
             lng: doc.lng,
             elevation: doc.elevation,
             active: doc.active,
-            ownerId: doc.ownerId ? doc.ownerId.toString() : null,
-            meshId: doc.meshId ? doc.meshId.toString() : null,
+            ownerId,
+            meshId,
+            owner,
+            mesh,
             createdAt: doc.createdAt,
             updatedAt: doc.updatedAt,
         };
@@ -24,10 +106,10 @@ export class MongooseStationRepository implements IStationRepository {
 
     public async create(ownerId: string, data: AddStationRequest): Promise<Station> {
         if (!isValidObjectId(ownerId)) {
-            throw new Error("Invalid ownerId.");
+            throw new Error("Nieprawidłowy identyfikator właściciela (ownerId).");
         }
         if (!isValidObjectId(data.meshId)) {
-            throw new Error("Invalid meshId.");
+            throw new Error("Nieprawidłowy identyfikator sieci mesh (meshId).");
         }
 
         const createdStation = await StationModel.create({
@@ -40,19 +122,20 @@ export class MongooseStationRepository implements IStationRepository {
             meshId: new Types.ObjectId(data.meshId),
         });
 
-        return this.mapToModel(createdStation.toObject());
+        await createdStation.populate(STATION_POPULATE);
+        return this.mapToModel(createdStation.toObject() as unknown as PopulatedLeanStation);
     }
 
     public async delete(ownerId: string | null, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         const station = await StationModel.findById(id).lean<LeanStation | null>();
         if (!station) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         if (ownerId !== null && station.ownerId?.toString() !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
         await StationModel.findByIdAndUpdate(id, { $set: { active: false } });
@@ -60,17 +143,21 @@ export class MongooseStationRepository implements IStationRepository {
     }
 
     public async findAll(): Promise<Station[]> {
-        const stations = await StationModel.find().lean<LeanStation[]>();
+        const stations = await StationModel.find()
+            .populate(STATION_POPULATE)
+            .lean<PopulatedLeanStation[]>();
         return stations.map((s) => this.mapToModel(s));
     }
 
     public async findById(id: string): Promise<Station> {
         if (!isValidObjectId(id)) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
-        const station = await StationModel.findById(id).lean<LeanStation | null>();
+        const station = await StationModel.findById(id)
+            .populate(STATION_POPULATE)
+            .lean<PopulatedLeanStation | null>();
         if (!station) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         return this.mapToModel(station);
     }
@@ -81,7 +168,9 @@ export class MongooseStationRepository implements IStationRepository {
         }
         const stations = await StationModel.find({
             ownerId: new Types.ObjectId(ownerId),
-        }).lean<LeanStation[]>();
+        })
+            .populate(STATION_POPULATE)
+            .lean<PopulatedLeanStation[]>();
         return stations.map((s) => this.mapToModel(s));
     }
 
@@ -91,20 +180,22 @@ export class MongooseStationRepository implements IStationRepository {
         }
         const stations = await StationModel.find({
             meshId: new Types.ObjectId(meshId),
-        }).lean<LeanStation[]>();
+        })
+            .populate(STATION_POPULATE)
+            .lean<PopulatedLeanStation[]>();
         return stations.map((s) => this.mapToModel(s));
     }
 
     public async update(ownerId: string | null, id: string, data: UpdateStationRequest): Promise<Station> {
         if (!isValidObjectId(id)) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         const station = await StationModel.findById(id).lean<LeanStation | null>();
         if (!station) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         if (ownerId !== null && station.ownerId?.toString() !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
         const updatePayload: Partial<IStationDocument> = {};
@@ -119,7 +210,7 @@ export class MongooseStationRepository implements IStationRepository {
                 updatePayload.ownerId = null;
             } else {
                 if (!isValidObjectId(data.ownerId)) {
-                    throw new Error("Invalid ownerId.");
+                    throw new Error("Nieprawidłowy identyfikator właściciela (ownerId).");
                 }
                 updatePayload.ownerId = new Types.ObjectId(data.ownerId);
             }
@@ -130,7 +221,7 @@ export class MongooseStationRepository implements IStationRepository {
                 updatePayload.meshId = null;
             } else {
                 if (!isValidObjectId(data.meshId)) {
-                    throw new Error("Invalid meshId.");
+                    throw new Error("Nieprawidłowy identyfikator sieci mesh (meshId).");
                 }
                 updatePayload.meshId = new Types.ObjectId(data.meshId);
             }
@@ -140,10 +231,12 @@ export class MongooseStationRepository implements IStationRepository {
             id,
             { $set: updatePayload },
             { new: true }
-        ).lean<LeanStation | null>();
+        )
+            .populate(STATION_POPULATE)
+            .lean<PopulatedLeanStation | null>();
 
         if (!updatedStation) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         return this.mapToModel(updatedStation);
     }

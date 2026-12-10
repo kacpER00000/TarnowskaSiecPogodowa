@@ -28,7 +28,7 @@ export class MongooseTelegramRepository implements ITelegramRepository {
 
         if (existing) {
             if (existing.active) {
-                throw new Error("You are already subscribed.");
+                throw new Error("Ten czat jest już zasubskrybowany.");
             }
             const reactivated = await TelegramSubscriptionModel.findByIdAndUpdate(
                 existing._id,
@@ -37,7 +37,7 @@ export class MongooseTelegramRepository implements ITelegramRepository {
             ).lean<LeanTelegramSubscription | null>();
 
             if (!reactivated) {
-                throw new Error(`Chat ${data.chatId} not found`);
+                throw new Error(`Nie znaleziono czatu ${data.chatId}.`);
             }
             return this.mapToModel(reactivated);
         }
@@ -58,7 +58,7 @@ export class MongooseTelegramRepository implements ITelegramRepository {
         }).lean<LeanTelegramSubscription | null>();
 
         if (!existing) {
-            throw new Error("Active subscription for this chat was not found.");
+            throw new Error("Nie znaleziono aktywnej subskrypcji dla tego czatu.");
         }
 
         await TelegramSubscriptionModel.findByIdAndUpdate(existing._id, {
@@ -80,7 +80,7 @@ export class MongooseTelegramRepository implements ITelegramRepository {
         }).lean<LeanTelegramSubscription | null>();
 
         if (!subscription) {
-            throw new Error(`Chat ${chatId} not found`);
+            throw new Error(`Nie znaleziono czatu ${chatId}.`);
         }
         return this.mapToModel(subscription);
     }
@@ -96,7 +96,7 @@ export class MongooseTelegramRepository implements ITelegramRepository {
         ).lean<LeanTelegramSubscription | null>();
 
         if (!updated) {
-            throw new Error(`Chat ${chatId} not found`);
+            throw new Error(`Nie znaleziono czatu ${chatId}.`);
         }
         return this.mapToModel(updated);
     }

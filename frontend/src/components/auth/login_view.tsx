@@ -3,15 +3,35 @@
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ApiError, authApi, type LoginUserRequest } from "@/src/api";
 
 const LoginView = () => {
+    const router = useRouter();
+    const queryClient = useQueryClient();
     const [login, setLogin] = useState("");
     const [password, setPassword] = useState("");
 
+    const loginMutation = useMutation({
+        mutationFn: (payload: LoginUserRequest) => authApi.loginUser(payload),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["authUser"] });
+            router.push("/");
+            router.refresh();
+        },
+    });
+
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        // TODO: podpiąć wywołanie API logowania
+        loginMutation.mutate({ login, password });
     };
+
+    const errorMessage = loginMutation.isError
+        ? loginMutation.error instanceof ApiError
+            ? loginMutation.error.message
+            : "Wystąpił błąd podczas logowania."
+        : null;
 
     return (
         <main className="min-h-screen w-full flex items-center justify-center bg-white p-4">
@@ -54,7 +74,8 @@ const LoginView = () => {
                                 required
                                 value={login}
                                 onChange={(e) => setLogin(e.target.value)}
-                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20"
+                                disabled={loginMutation.isPending}
+                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20 disabled:opacity-60"
                             />
                         </div>
 
@@ -73,15 +94,26 @@ const LoginView = () => {
                                 required
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20"
+                                disabled={loginMutation.isPending}
+                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20 disabled:opacity-60"
                             />
                         </div>
 
+                        {errorMessage && (
+                            <p
+                                role="alert"
+                                className="w-full max-w-[260px] text-xs text-red-600 text-center"
+                            >
+                                {errorMessage}
+                            </p>
+                        )}
+
                         <button
                             type="submit"
-                            className="mt-1 bg-[#FFE200] hover:bg-[#d0b800] text-black text-sm font-medium px-6 py-1.5 rounded-full transition-colors duration-200 cursor-pointer"
+                            disabled={loginMutation.isPending}
+                            className="mt-1 bg-[#FFE200] hover:bg-[#d0b800] text-black text-sm font-medium px-6 py-1.5 rounded-full transition-colors duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                            Zaloguj się
+                            {loginMutation.isPending ? "Logowanie..." : "Zaloguj się"}
                         </button>
 
                         <Link

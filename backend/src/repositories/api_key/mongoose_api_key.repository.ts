@@ -25,7 +25,7 @@ export class MongooseApiKeyRepository implements IApiKeyRepository {
 
     public async create(ownerId: string): Promise<FirstApiKey> {
         if (!isValidObjectId(ownerId)) {
-            throw new Error("Invalid ownerId.");
+            throw new Error("Nieprawidłowy identyfikator właściciela (ownerId).");
         }
 
         const apiKey = generateApiKey();
@@ -49,14 +49,14 @@ export class MongooseApiKeyRepository implements IApiKeyRepository {
 
     public async delete(ownerId: string, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         const apiKeyEntry = await ApiKeyModel.findById(id).lean<LeanApiKey | null>();
         if (!apiKeyEntry) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         if (apiKeyEntry.userId.toString() !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
         await ApiKeyModel.findByIdAndUpdate(id, {
@@ -80,11 +80,11 @@ export class MongooseApiKeyRepository implements IApiKeyRepository {
 
     public async findById(id: string): Promise<ApiKey> {
         if (!isValidObjectId(id)) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         const apiKey = await ApiKeyModel.findById(id).lean<LeanApiKey | null>();
         if (!apiKey) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         return this.mapToModel(apiKey);
     }
@@ -122,14 +122,14 @@ export class MongooseApiKeyRepository implements IApiKeyRepository {
 
     public async update(ownerId: string, id: string, data: UpdateApiKeyDTO): Promise<ApiKey> {
         if (!isValidObjectId(id)) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         const apiKey = await ApiKeyModel.findById(id).lean<LeanApiKey | null>();
         if (!apiKey) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         if (apiKey.userId.toString() !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
         const updatePayload: Partial<IApiKeyDocument> = {};
@@ -143,7 +143,7 @@ export class MongooseApiKeyRepository implements IApiKeyRepository {
                 updatePayload.stationId = null;
             } else {
                 if (!isValidObjectId(data.stationId)) {
-                    throw new Error("Invalid stationId.");
+                    throw new Error("Nieprawidłowy identyfikator stacji (stationId).");
                 }
                 updatePayload.stationId = new Types.ObjectId(data.stationId);
             }
@@ -151,7 +151,7 @@ export class MongooseApiKeyRepository implements IApiKeyRepository {
 
         if (data.userId !== undefined) {
             if (!isValidObjectId(data.userId)) {
-                throw new Error("Invalid userId.");
+                throw new Error("Nieprawidłowy identyfikator użytkownika (userId).");
             }
             updatePayload.userId = new Types.ObjectId(data.userId);
         }
@@ -163,7 +163,7 @@ export class MongooseApiKeyRepository implements IApiKeyRepository {
         ).lean<LeanApiKey | null>();
 
         if (!updatedApiKey) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         return this.mapToModel(updatedApiKey);
     }

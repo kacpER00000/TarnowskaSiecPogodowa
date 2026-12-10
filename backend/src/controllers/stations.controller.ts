@@ -22,18 +22,23 @@ export class StationController {
 
     public getStations = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const { ownerId, meshId } = req.query as { ownerId?: string; meshId?: string };
+            const { ownerId, meshId, search } = req.query as {
+                ownerId?: string;
+                meshId?: string;
+                search?: string;
+            };
+            const trimmedSearch = typeof search === "string" ? search.trim() : undefined;
             if (ownerId) {
-                const stations = await this.stationService.getByOwnerId(ownerId);
+                const stations = await this.stationService.getByOwnerId(ownerId, trimmedSearch);
                 res.status(200).json(stations);
                 return;
             }
             if (meshId) {
-                const stations = await this.stationService.getByMeshId(meshId);
+                const stations = await this.stationService.getByMeshId(meshId, trimmedSearch);
                 res.status(200).json(stations);
                 return;
             }
-            const stations = await this.stationService.getAll();
+            const stations = await this.stationService.getAll(trimmedSearch);
             res.status(200).json(stations);
         } catch (error) {
             next(error);

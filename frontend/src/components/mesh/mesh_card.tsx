@@ -1,15 +1,14 @@
+import { MeshDTO } from "@/src/api";
 import Image from "next/image";
 import Link from "next/link";
 
 type MeshCardProps = {
-    meshId: string;
-    meshName: string;
-    numberOfStations: number;
+    mesh: MeshDTO
 }
 
-const MeshCard = ({meshId, meshName, numberOfStations}: MeshCardProps) => {
+const MeshCard = ({mesh}: MeshCardProps) => {
     return (
-        <Link href={`/meshes/${meshId}`} className="flex flex-1 items-center gap-4 px-5 py-4 bg-[#264D92] rounded-xl cursor-pointer hover:bg-[#20407a] duration-200">
+        <Link href={`/meshes/${mesh.id}`} className="flex flex-1 items-center gap-4 px-5 py-4 bg-[#264D92] rounded-xl cursor-pointer hover:bg-[#20407a] duration-200">
             <div className="relative">
                 <Image
                     src="/mesh.png"
@@ -21,8 +20,7 @@ const MeshCard = ({meshId, meshName, numberOfStations}: MeshCardProps) => {
                 />
             </div>
             <div className="text-white">
-                <p className="text-lg font-bold tracking-tight">{meshName}</p>
-                <p className="text-xs font-light">Liczba stacji pogodowych: {numberOfStations}</p>
+                <p className="text-lg font-bold tracking-tight">{mesh.description}</p>
             </div>
         </Link>
     );

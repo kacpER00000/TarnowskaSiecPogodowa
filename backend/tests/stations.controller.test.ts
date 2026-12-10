@@ -47,16 +47,36 @@ describe("StationController (/api/stations)", () => {
         });
 
         assert.equal(res.status, 201);
-        const body = (await res.json()) as { id: string; name: string; active: boolean; ownerId: string };
+        const body = (await res.json()) as {
+            id: string;
+            name: string;
+            active: boolean;
+            owner: { userId: string; login: string } | null;
+            mesh: { id: string; name: string } | null;
+        };
         assert.ok(body.id);
         assert.equal(body.name, "Tarnów Rynek");
         assert.equal(body.active, false);
-        assert.equal(body.ownerId, ctx.regularUser.id);
+        assert.equal(body.owner?.userId, ctx.regularUser.id);
+        assert.equal(body.owner?.login, ctx.regularUser.login);
+        assert.equal(body.mesh?.id, meshId);
+        assert.equal(body.mesh?.name, "Mesh Testowy");
         stationId = body.id;
     });
 
     it("GET /api/stations - any authenticated user can list stations and filter by meshId (200 OK)", async () => {
         const res = await fetch(`${ctx.baseUrl}/api/stations?meshId=${meshId}`, {
+            headers: { Cookie: ctx.otherUserCookie },
+        });
+
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as { id: string }[];
+        assert.equal(body.length, 1);
+        assert.equal(body[0]?.id, stationId);
+    });
+
+    it("GET /api/stations?search=... - filters stations by search query (200 OK)", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/stations?search=${encodeURIComponent("Rynek")}`, {
             headers: { Cookie: ctx.otherUserCookie },
         });
 

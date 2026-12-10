@@ -8,12 +8,12 @@ import { jwtConfig } from "../config/jwt.config.js";
 export const verifyToken = (req: Request, res: Response, next: NextFunction) => {
     const token = req.cookies.access_token;
     if(!token){
-        return res.status(401).json({ message: 'Authentication required. No token provided.' });
+        return res.status(401).json({ message: 'Wymagane uwierzytelnienie. Brak tokenu.' });
     }
     try{
         const decoded = jwt.verify(token, jwtConfig.jwt_secret);
         if(typeof decoded === 'string' || typeof decoded.userId !== 'string' || typeof decoded.role !== 'string'){
-            return res.status(403).json({ message: 'Invalid or expired token' })
+            return res.status(403).json({ message: 'Nieprawidłowy lub wygasły token.' })
         }
         req.access_token = {
             userId: decoded.userId,
@@ -23,11 +23,11 @@ export const verifyToken = (req: Request, res: Response, next: NextFunction) => 
     } catch {
         res.clearCookie('access_token', {
             httpOnly: true,
-            secure: true,
+            secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict',
             path: '/',
         });
-        return res.status(403).json({ message: 'Invalid or expired token' });
+        return res.status(403).json({ message: 'Nieprawidłowy lub wygasły token.' });
     }
 }
 

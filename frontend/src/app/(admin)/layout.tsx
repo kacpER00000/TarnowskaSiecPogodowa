@@ -4,6 +4,8 @@ import "../globals.css"
 import Navbar from "@/src/components/layout/navbar";
 import { cn } from "@/lib/utils";
 import AdminSidebar from "@/src/components/layout/admin_sidebar";
+import QueryProvider from "@/src/providers/query_provider";
+import {SessionProvider} from "@/src/providers/session_provider";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -35,11 +37,15 @@ export default function AdminPanelLayout({ children }: LayoutProps<"/">) {
             className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, zillaSlab.variable, "font-sans", inter.variable)}
         >
         <body className="min-h-full flex flex-col">
-        <Navbar/>
-        <div className="flex flex-1">
-            <AdminSidebar/>
-            {children}
-        </div>
+            <QueryProvider>
+                <SessionProvider>
+                    <Navbar/>
+                    <div className="flex flex-1">
+                        <AdminSidebar/>
+                        {children}
+                    </div>
+                </SessionProvider>
+            </QueryProvider>
         </body>
         </html>
     );

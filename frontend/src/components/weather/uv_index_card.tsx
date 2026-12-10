@@ -1,30 +1,17 @@
 type UvIndexCardProps = {
     uvIndex: number;
-    todayMax: {
-        value: number;
-        time: string;
-    };
 };
 
-const UvIndexCard = ({ uvIndex, todayMax }: UvIndexCardProps) => {
+const UvIndexCard = ({ uvIndex }: UvIndexCardProps) => {
     return (
         <div className="flex flex-col w-full bg-[#264D92] font-sans rounded-xl overflow-hidden">
             <div className="w-full text-center text-white py-2 px-4">
                 <h2 className="text-base font-semibold">Indeks UV</h2>
             </div>
             <div className="w-full h-px bg-white" />
-            <div className="grid grid-cols-1 grid-rows-2 gap-2 p-2.5 flex-1">
-                <div className="flex flex-col items-center justify-center gap-1.5 p-2.5 text-center bg-white text-black rounded-lg">
-                    <p className="text-xs">Aktualnie</p>
-                    <p className="font-bold text-3xl">{uvIndex}</p>
-                </div>
-                <div className="flex flex-col items-center justify-center gap-1.5 p-2.5 text-center bg-white text-black rounded-lg">
-                    <div>
-                        <p className="text-xs">Dzisiaj max</p>
-                        <p className="text-[11px] text-gray-600">{todayMax.time}</p>
-                    </div>
-                    <p className="font-bold text-xl">{todayMax.value}</p>
-                </div>
+            <div className="flex flex-1 flex-col items-center justify-center gap-1.5 p-2.5 m-2.5 text-center bg-white text-black rounded-lg">
+                <p className="text-xs">Aktualnie</p>
+                <p className="font-bold text-3xl">{uvIndex}</p>
             </div>
         </div>
     );

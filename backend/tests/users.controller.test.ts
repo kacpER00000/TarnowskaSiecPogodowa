@@ -30,6 +30,28 @@ describe("UserController (/api/users)", () => {
         assert.ok(body.users.length >= 2);
     });
 
+    it("GET /api/users?search=... - filters users by login or email (200 OK)", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/users?page=1&search=other_user`, {
+            headers: { Cookie: ctx.adminCookie },
+        });
+
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as { users: { login: string }[] };
+        assert.equal(body.users.length, 1);
+        assert.equal(body.users[0]?.login, "other_user");
+    });
+
+    it("GET /api/users/me - returns logged-in user's profile with role (200 OK)", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/users/me`, {
+            headers: { Cookie: ctx.userCookie },
+        });
+
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as { userId: string; role: string };
+        assert.equal(body.userId, ctx.regularUser.id);
+        assert.equal(body.role, "user");
+    });
+
     it("GET /api/users/:id - user can fetch their own profile (200 OK)", async () => {
         const res = await fetch(`${ctx.baseUrl}/api/users/${ctx.regularUser.id}`, {
             headers: { Cookie: ctx.userCookie },

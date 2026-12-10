@@ -14,6 +14,7 @@ export class UserController {
 
     private initializeRoutes(): void {
         this.router.get("/", verifyToken, this.getUsers);
+        this.router.get("/me", verifyToken, this.getLoggedUserInfo);
         this.router.get("/:id", verifyToken, this.getUserById);
         this.router.put("/:id", verifyToken, this.updateUser);
         this.router.put("/:id/status", verifyToken, this.changeActiveStatus);
@@ -24,10 +25,11 @@ export class UserController {
         try {
             const loggedUserId = req.access_token?.userId!;
             const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
+            const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
             if (isNaN(page) || page <= 0) {
-                throw new HttpError(400, "Page must be a positive integer.");
+                throw new HttpError(400, "Numer strony musi być dodatnią liczbą całkowitą.");
             }
-            const result = await this.userService.getUsers(loggedUserId, page);
+            const result = await this.userService.getUsers(loggedUserId, page, search);
             res.status(200).json(result);
         } catch (error) {
             next(error);
@@ -43,6 +45,16 @@ export class UserController {
             next(error);
         }
     };
+
+    public getLoggedUserInfo = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const loggedUserId = req.access_token?.userId!;
+            const user = await this.userService.getUserInfo(loggedUserId, req.access_token!);
+            res.status(200).json(user);
+        } catch (error) {
+            next(error);
+        }
+    }
 
     public updateUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
@@ -61,7 +73,7 @@ export class UserController {
             const id = req.params.id as string;
             const { active } = req.body as { active?: boolean };
             if (typeof active !== "boolean") {
-                throw new HttpError(400, "Field 'active' (boolean) is required.");
+                throw new HttpError(400, "Pole 'active' (boolean) jest wymagane.");
             }
             await this.userService.changeUserActiveStatus(id, req.access_token!, active);
             res.status(200).json({ message: "User active status updated.", active });

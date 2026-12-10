@@ -19,7 +19,7 @@ export class ForecastController {
         try {
             const latest = await this.forecastService.getLatestForecast();
             if (!latest) {
-                throw new HttpError(404, "No forecast found.");
+                throw new HttpError(404, "Nie znaleziono prognozy pogody.");
             }
             res.status(200).json(latest);
         } catch (error) {
@@ -31,15 +31,15 @@ export class ForecastController {
         try {
             const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
             if (!startDate) {
-                throw new HttpError(400, "Query parameter 'startDate' is required.");
+                throw new HttpError(400, "Parametr zapytania 'startDate' jest wymagany.");
             }
             const parsedStart = new Date(startDate);
             if (isNaN(parsedStart.getTime())) {
-                throw new HttpError(400, "Invalid 'startDate' format.");
+                throw new HttpError(400, "Nieprawidłowy format daty 'startDate'.");
             }
             const parsedEnd = endDate ? new Date(endDate) : undefined;
             if (parsedEnd && isNaN(parsedEnd.getTime())) {
-                throw new HttpError(400, "Invalid 'endDate' format.");
+                throw new HttpError(400, "Nieprawidłowy format daty 'endDate'.");
             }
 
             const forecasts = await this.forecastService.getForecastsBetween(parsedStart, parsedEnd);

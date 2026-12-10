@@ -2,7 +2,7 @@ import { isValidObjectId, Types } from "mongoose";
 import { sub } from "date-fns";
 import type { IReadingRepository } from "./readings.repository.js";
 import type { Reading } from "../../models/readings.model.js";
-import type { AddReadingRequest } from "../../types/types.js";
+import {type AddReadingRequest, type ChartDataPointDTO, MetricType} from "../../types/types.js";
 import { ReadingModel, type IReadingDocument } from "../../schemas/readings.schema.js";
 
 type LeanReading = IReadingDocument & { _id: Types.ObjectId };
@@ -30,7 +30,7 @@ export class MongooseReadingRepository implements IReadingRepository {
 
     public async create(stationId: string, data: AddReadingRequest): Promise<Reading> {
         if (!isValidObjectId(stationId)) {
-            throw new Error("Invalid stationId.");
+            throw new Error("Nieprawidłowy identyfikator stacji (stationId).");
         }
 
         const created = await ReadingModel.create({
@@ -77,11 +77,25 @@ export class MongooseReadingRepository implements IReadingRepository {
         return readings.map((r) => this.mapToModel(r));
     }
 
-    public async findByStationIdAndDatesBetween(
+    public async findLatestReadingByStationId(stationId: string): Promise<Reading | null> {
+        if (!isValidObjectId(stationId)) {
+            return null;
+        }
+        const reading = await ReadingModel.findOne({
+            stationId: new Types.ObjectId(stationId),
+        })
+            .sort({ createdAt: -1 })
+            .lean<LeanReading | null>();
+
+        return reading ? this.mapToModel(reading) : null;
+    }
+
+    public async findMetricByStationIdAndDatesBetween(
         stationId: string,
+        metric: MetricType,
         startDate: Date,
         end?: Date
-    ): Promise<Reading[]> {
+    ): Promise<ChartDataPointDTO[]> {
         if (!isValidObjectId(stationId)) {
             return [];
         }
@@ -91,9 +105,13 @@ export class MongooseReadingRepository implements IReadingRepository {
             stationId: new Types.ObjectId(stationId),
             createdAt: { $gt: startDate, $lte: endDate },
         })
+            .select({ createdAt: 1, [metric]: 1 })
             .sort({ createdAt: -1 })
             .lean<LeanReading[]>();
 
-        return readings.map((r) => this.mapToModel(r));
+        return readings.map((r) => ({
+            createdAt: r.createdAt,
+            value: r[metric]
+        }));
     }
 }

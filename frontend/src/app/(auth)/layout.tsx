@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Zilla_Slab, Inter } from "next/font/google";
 import "../globals.css";
 import { cn } from "@/lib/utils";
+import QueryProvider from "@/src/providers/query_provider";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -45,7 +46,7 @@ export default function AuthLayout({
             )}
         >
             <body className="min-h-full bg-white flex flex-col">
-                {children}
+                <QueryProvider>{children}</QueryProvider>
             </body>
         </html>
     );

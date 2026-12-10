@@ -13,6 +13,7 @@ export class ApiKeyController {
 
     private initializeRoutes(): void {
         this.router.get("/", verifyToken, this.getApiKeys);
+        this.router.get("/my", verifyToken, this.getUserApiKeys);
         this.router.get("/:id", verifyToken, this.getById);
         this.router.post("/", verifyToken, this.create);
         this.router.put("/:id/assign", verifyToken, this.assign);
@@ -24,7 +25,7 @@ export class ApiKeyController {
         try {
             const accessToken = req.access_token!;
             if (accessToken.role !== "admin") {
-                throw new HttpError(403, "You do not have permission to view this resource.");
+                throw new HttpError(403, "Brak uprawnień do wyświetlenia tego zasobu.");
             }
 
             const { userId, stationId } = req.query as { userId?: string; stationId?: string };
@@ -44,6 +45,17 @@ export class ApiKeyController {
             next(error);
         }
     };
+
+    public getUserApiKeys = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try{
+            const accessToken = req.access_token!;
+            const keys = await this.apiKeyService.getByUserId(accessToken.userId, accessToken);
+            res.status(200).json(keys);
+            return;
+        } catch (error){
+            next(error);
+        }
+    }
 
     public getById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
@@ -71,7 +83,7 @@ export class ApiKeyController {
             const ownerId = req.access_token!.userId;
             const { stationId } = req.body as { stationId?: string };
             if (!stationId) {
-                throw new HttpError(400, "stationId is required in request body.");
+                throw new HttpError(400, "Pole 'stationId' jest wymagane w treści żądania.");
             }
             const updated = await this.apiKeyService.assign(ownerId, id, stationId);
             res.status(200).json(updated);

@@ -1,6 +1,6 @@
 import type { IReadingRepository } from "../repositories/reading/readings.repository.js";
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
-import type { AddReadingRequest, ReadingDTO } from "../types/types.js";
+import {type AddReadingRequest, type ChartDataPointDTO, MetricType, type ReadingDTO} from "../types/types.js";
 import type { Reading } from "../models/readings.model.js";
 import { getIO } from "../socket.js";
 
@@ -56,61 +56,61 @@ export class ReadingService {
         const limits = MONTHLY_LIMITS[month];
 
         if (!limits) {
-            throw new Error("Invalid month for weather validation.");
+            throw new Error("Nieprawidłowy miesiąc dla walidacji danych pogodowych.");
         }
 
         if (data.temperature < limits.minTemp || data.temperature > limits.maxTemp) {
             throw new Error(
-                `Temperature ${data.temperature}°C is out of realistic range (${limits.minTemp}°C to ${limits.maxTemp}°C) for month ${month + 1}.`
+                `Temperatura ${data.temperature}°C jest poza realistycznym zakresem (${limits.minTemp}°C do ${limits.maxTemp}°C) dla miesiąca ${month + 1}.`
             );
         }
 
         if (data.feelTemperature < limits.minTemp - 15 || data.feelTemperature > limits.maxTemp + 15) {
             throw new Error(
-                `Feel temperature ${data.feelTemperature}°C is out of realistic range for month ${month + 1}.`
+                `Temperatura odczuwalna ${data.feelTemperature}°C jest poza realistycznym zakresem dla miesiąca ${month + 1}.`
             );
         }
 
         if (data.indexUV < 0 || data.indexUV > limits.maxUV) {
             throw new Error(
-                `UV index ${data.indexUV} is out of realistic range (0 to ${limits.maxUV}) for month ${month + 1}.`
+                `Indeks UV ${data.indexUV} jest poza realistycznym zakresem (0 do ${limits.maxUV}) dla miesiąca ${month + 1}.`
             );
         }
 
         if (data.humidity < 0 || data.humidity > 100) {
-            throw new Error("Humidity must be between 0% and 100%.");
+            throw new Error("Wilgotność musi mieścić się w przedziale od 0% do 100%.");
         }
 
         if (data.pressure < 870 || data.pressure > 1085) {
-            throw new Error("Atmospheric pressure must be between 870 hPa and 1085 hPa.");
+            throw new Error("Ciśnienie atmosferyczne musi mieścić się w przedziale od 870 hPa do 1085 hPa.");
         }
 
         if (data.dewPoint < limits.minTemp - 15 || data.dewPoint > data.temperature) {
-            throw new Error("Dew point cannot be higher than current temperature or below realistic minimum.");
+            throw new Error("Punkt rosy nie może być wyższy niż aktualna temperatura ani poniżej realistycznego minimum.");
         }
 
         if (data.windCurrentSpeed < 0 || data.windCurrentSpeed > 150) {
-            throw new Error("Current wind speed must be between 0 and 150 m/s.");
+            throw new Error("Aktualna prędkość wiatru musi mieścić się w przedziale od 0 do 150 m/s.");
         }
 
         if (data.windGustSpeed < 0 || data.windGustSpeed > 200 || data.windGustSpeed < data.windCurrentSpeed) {
-            throw new Error("Wind gust speed must be non-negative, at most 200 m/s, and not less than current wind speed.");
+            throw new Error("Prędkość porywów wiatru musi być nieujemna, wynosić maksymalnie 200 m/s i być nie mniejsza niż aktualna prędkość wiatru.");
         }
 
         if (data.windDirection < 0 || data.windDirection > 360) {
-            throw new Error("Wind direction must be between 0 and 360 degrees.");
+            throw new Error("Kierunek wiatru musi mieścić się w przedziale od 0 do 360 stopni.");
         }
 
         if (data.rainPerHour < 0 || data.rainPerHour > 300) {
-            throw new Error("Rain per hour must be between 0 and 300 mm.");
+            throw new Error("Opady na godzinę muszą mieścić się w przedziale od 0 do 300 mm.");
         }
 
         if (data.pm25 < 0 || data.pm25 > 1000) {
-            throw new Error("PM2.5 must be between 0 and 1000 µg/m³.");
+            throw new Error("PM2.5 musi mieścić się w przedziale od 0 do 1000 µg/m³.");
         }
 
         if (data.pm10 < 0 || data.pm10 > 2000) {
-            throw new Error("PM10 must be between 0 and 2000 µg/m³.");
+            throw new Error("PM10 musi mieścić się w przedziale od 0 do 2000 µg/m³.");
         }
     }
 
@@ -118,7 +118,7 @@ export class ReadingService {
         try {
             const station = await this.stationRepository.findById(stationId);
             if(!station.active) {
-                throw new Error("You cannot add reading to inactive station");
+                throw new Error("Nie można dodać odczytu do nieaktywnej stacji.");
             }
             this.validateReadingData(addReadingRequest);
             const reading = await this.readingRepository.create(stationId, addReadingRequest);
@@ -144,7 +144,7 @@ export class ReadingService {
         try {
             await this.stationRepository.findById(stationId);
             if (hours <= 0) {
-                throw new Error("Number of hours must be greater than 0.");
+                throw new Error("Liczba godzin musi być większa niż 0.");
             }
             const readings = await this.readingRepository.findLatestByStationId(stationId, hours);
             return readings.map((reading) => this.mapToDTO(reading));
@@ -153,15 +153,24 @@ export class ReadingService {
         }
     }
 
-    public async getByStationIdAndDatesBetween(stationId: string, startDate: Date, endDate?: Date): Promise<ReadingDTO[]> {
+    public async getLatestReadingByStationId(stationId: string): Promise<ReadingDTO | null> {
+        try {
+            await this.stationRepository.findById(stationId);
+            const reading = await this.readingRepository.findLatestReadingByStationId(stationId);
+            return reading ? this.mapToDTO(reading) : null;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    public async getMetricByStationIdAndDatesBetween(stationId: string, metric: MetricType, startDate: Date, endDate?: Date): Promise<ChartDataPointDTO[]> {
         try {
             await this.stationRepository.findById(stationId);
             const effectiveEndDate = endDate ?? new Date();
             if (startDate > effectiveEndDate) {
-                throw new Error("Start date cannot be after end date.");
+                throw new Error("Data początkowa nie może być późniejsza niż data końcowa.");
             }
-            const readings = await this.readingRepository.findByStationIdAndDatesBetween(stationId, startDate, endDate);
-            return readings.map((reading) => this.mapToDTO(reading));
+            return await this.readingRepository.findMetricByStationIdAndDatesBetween(stationId, metric, startDate, endDate);
         } catch (error) {
             throw error;
         }

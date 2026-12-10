@@ -79,6 +79,17 @@ describe("ApiKeyController (/api/api-keys)", () => {
         assert.equal(otherRes.status, 403);
     });
 
+    it("GET /api/api-keys/my - regular user can fetch their own API keys (200 OK)", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/api-keys/my`, {
+            headers: { Cookie: ctx.userCookie },
+        });
+
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as { id: string; userId: string }[];
+        assert.ok(Array.isArray(body));
+        assert.ok(body.some((k) => k.id === apiKeyId && k.userId === ctx.regularUser.id));
+    });
+
     it("PUT /api/api-keys/:id/assign - even admin cannot assign someone else's key to another user's station (403 Forbidden)", async () => {
         const res = await fetch(`${ctx.baseUrl}/api/api-keys/${apiKeyId}/assign`, {
             method: "PUT",

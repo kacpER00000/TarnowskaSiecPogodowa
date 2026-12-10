@@ -12,6 +12,7 @@ import { MockStationRepository } from "../src/repositories/station/mock_station_
 import { MockApiKeyRepository } from "../src/repositories/api_key/mock_api_key_repository.js";
 import { MockReadingRepository } from "../src/repositories/reading/mock_reading_repository.js";
 import { MockForecastRepository } from "../src/repositories/forecast/mock_forecast_repository.js";
+import { MockWeatherRepository } from "../src/repositories/weather/mock_weather.repository.js";
 
 import { UserService } from "../src/services/user.service.js";
 import { MeshService } from "../src/services/mesh.service.js";
@@ -19,6 +20,7 @@ import { StationService } from "../src/services/stations.service.js";
 import { ApiKeyService } from "../src/services/api_keys.service.js";
 import { ReadingService } from "../src/services/readings.service.js";
 import { ForecastService } from "../src/services/forecasts.service.js";
+import { WeatherService } from "../src/services/weather.service.js";
 import { WeatherPredictor } from "../src/predictor/weather_predictor.js";
 
 import { AuthController } from "../src/controllers/auth.controller.js";
@@ -28,6 +30,7 @@ import { StationController } from "../src/controllers/stations.controller.js";
 import { ApiKeyController } from "../src/controllers/api_keys.controller.js";
 import { ReadingController } from "../src/controllers/readings.controller.js";
 import { ForecastController } from "../src/controllers/forecasts.controller.js";
+import { WeatherController } from "../src/controllers/weather.controller.js";
 import { errorHandler } from "../src/controllers/error_handler.js";
 import { jwtConfig } from "../src/config/jwt.config.js";
 
@@ -104,6 +107,7 @@ export async function createTestApp(options?: { seedForecast?: boolean }): Promi
     const apiKeyRepo = new MockApiKeyRepository([]);
     const readingRepo = new MockReadingRepository([]);
     const forecastRepo = new MockForecastRepository(initialForecasts);
+    const weatherRepo = new MockWeatherRepository([]);
 
     const predictor = new WeatherPredictor(12, 6);
 
@@ -113,6 +117,7 @@ export async function createTestApp(options?: { seedForecast?: boolean }): Promi
     const apiKeyService = new ApiKeyService(apiKeyRepo, userRepo, stationRepo);
     const readingService = new ReadingService(readingRepo, stationRepo);
     const forecastService = new ForecastService(forecastRepo, readingRepo, predictor);
+    const weatherService = new WeatherService(weatherRepo, stationRepo, readingRepo);
 
     const app = express();
     app.use(express.json());
@@ -125,6 +130,7 @@ export async function createTestApp(options?: { seedForecast?: boolean }): Promi
     app.use("/api/api-keys", new ApiKeyController(apiKeyService).router);
     app.use("/api/readings", new ReadingController(readingService, apiKeyService).router);
     app.use("/api/forecasts", new ForecastController(forecastService).router);
+    app.use("/api/weather", new WeatherController(weatherService).router);
 
     app.use(errorHandler);
 

@@ -4,9 +4,9 @@ import type {WeatherPrediction} from "../predictor/weather_predictor.js";
 
 export const RegisterUserSchema = z.object({
     body: z.object({
-        email: z.string().email("Incorrect email"),
-        login: z.string().min(6, "Login must have at least 6 characters"),
-        password: z.string().min(6, "Password must have at least 6 characters"),
+        email: z.string().email("Nieprawidłowy adres e-mail"),
+        login: z.string().min(6, "Login musi mieć co najmniej 6 znaków"),
+        password: z.string().min(6, "Hasło musi mieć co najmniej 6 znaków"),
         birthdate: z.coerce.date()
     })
 });
@@ -18,13 +18,14 @@ export interface UserDTO {
     email: string;
     login: string;
     birthdate: string;
+    role: string;
 }
 
 export const UpdateUserSchema = z.object({
     body: z.object({
-        email: z.string().email("Incorrect email").optional(),
-        login: z.string().min(6, "Login must have at least 6 characters").optional(),
-        password: z.string().min(6, "Password must have at least 6 characters").optional(),
+        email: z.string().email("Nieprawidłowy adres e-mail").optional(),
+        login: z.string().min(6, "Login musi mieć co najmniej 6 znaków").optional(),
+        password: z.string().min(6, "Hasło musi mieć co najmniej 6 znaków").optional(),
         birthdate: z.coerce.date().optional()
     })
 })
@@ -60,7 +61,7 @@ export interface MeshDTO {
     id: string;
     name: string;
     description: string;
-    ownerId: string | null;
+    owner: UserDTO | null;
 }
 
 export const CreateApiKeySchema = z.object({
@@ -117,8 +118,8 @@ export interface StationDTO {
     lng: number;
     elevation: number;
     active: boolean;
-    ownerId: string | null;
-    meshId: string | null;
+    owner: UserDTO | null;
+    mesh: MeshDTO | null;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -160,6 +161,25 @@ export interface ReadingDTO {
     createdAt: Date;
 }
 
+export enum MetricType {
+    Temperature = "temperature",
+    Pressure = "pressure",
+    Humidity = "humidity",
+    Pm25 = "pm25",
+    Pm10 = "pm10",
+    RainPerHour = "rainPerHour"
+}
+
+export const MetricTypeSchema = z.object({
+    metric: z.nativeEnum(MetricType),
+})
+
+
+export interface ChartDataPointDTO {
+    createdAt: Date;
+    value: number;
+}
+
 export const SubscribeTelegramSchema = z.object({
     body: z.object({
         chatId: z.string(),
@@ -186,6 +206,23 @@ export interface TelegramSubscriptionDTO {
     createdAt: Date;
 }
 
+export interface WeatherDTO {
+    id: string;
+    temperature: number;
+    feelTemperature: number;
+    pressure: number;
+    humidity: number;
+    dewPoint: number;
+    windCurrentSpeed: number;
+    windGustSpeed: number;
+    windDirection: number;
+    rainPerHour: number;
+    indexUV: number;
+    pm25: number;
+    pm10: number;
+    createdAt: Date;
+}
+
 export interface ForecastDTO {
     id: string;
     createdAt: Date;
@@ -199,4 +236,20 @@ export interface JwtPayload {
 
 export interface LoggedUserDTO extends UserDTO {
     role: string;
+}
+
+export interface CurrentWeatherDTO {
+    temperature: number;
+    feelTemperature: number;
+    pressure: number;
+    humidity: number;
+    dewPoint: number;
+    windCurrentSpeed: number;
+    windGustSpeed: number;
+    windDirection: number;
+    rainPerHour: number;
+    indexUV: number;
+    pm25: number;
+    pm10: number;
+    createdAt: Date;
 }

@@ -24,12 +24,12 @@ export class MongooseUserRepository implements IUserRepository {
         const normalizedEmail = data.email.trim().toLowerCase();
         const existingEmail = await UserModel.findOne({ email: normalizedEmail }).lean();
         if (existingEmail) {
-            throw new Error("User with this e-mail already exists");
+            throw new Error("Użytkownik z tym adresem e-mail już istnieje.");
         }
 
         const existingLogin = await UserModel.findOne({ login: data.login.trim() }).lean();
         if (existingLogin) {
-            throw new Error("User with this login already exists");
+            throw new Error("Użytkownik z tym loginem już istnieje.");
         }
 
         const salt = await genSalt(10);
@@ -49,11 +49,11 @@ export class MongooseUserRepository implements IUserRepository {
 
     public async delete(id: string): Promise<boolean> {
         if (!isValidObjectId(id)) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         const deleted = await UserModel.findByIdAndDelete(id).lean();
         if (!deleted) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         return true;
     }
@@ -66,18 +66,18 @@ export class MongooseUserRepository implements IUserRepository {
     public async findByEmail(email: string): Promise<User> {
         const user = await UserModel.findOne({ email: email.trim().toLowerCase() }).lean<LeanUser | null>();
         if (!user) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         return this.mapToModel(user);
     }
 
     public async findById(id: string): Promise<User> {
         if (!isValidObjectId(id)) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         const user = await UserModel.findById(id).lean<LeanUser | null>();
         if (!user) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         return this.mapToModel(user);
     }
@@ -85,14 +85,14 @@ export class MongooseUserRepository implements IUserRepository {
     public async findByLogin(login: string): Promise<User> {
         const user = await UserModel.findOne({ login: login.trim() }).lean<LeanUser | null>();
         if (!user) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         return this.mapToModel(user);
     }
 
     public async update(id: string, data: UpdateUserDTO): Promise<User> {
         if (!isValidObjectId(id)) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         const updatedUser = await UserModel.findByIdAndUpdate(
             id,
@@ -101,7 +101,7 @@ export class MongooseUserRepository implements IUserRepository {
         ).lean<LeanUser | null>();
 
         if (!updatedUser) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         return this.mapToModel(updatedUser);
     }

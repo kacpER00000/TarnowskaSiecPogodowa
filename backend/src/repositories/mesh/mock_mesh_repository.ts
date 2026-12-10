@@ -26,10 +26,10 @@ export class MockMeshRepository implements IMeshRepository {
     delete(ownerId: string | null, id: string): Promise<boolean> {
         const mesh: Mesh | undefined = this.meshes.find((m) => m.id === id);
         if (!mesh) {
-            throw new Error("Mesh does not exists.");
+            throw new Error("Sieć mesh nie istnieje.");
         }
         if (ownerId !== null && mesh.ownerId !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         this.meshes.splice(this.meshes.indexOf(mesh), 1);
         return Promise.resolve(true);
@@ -42,7 +42,7 @@ export class MockMeshRepository implements IMeshRepository {
     findById(id: string): Promise<Mesh> {
         const mesh = this.meshes.find((m) => m.id === id);
         if (!mesh) {
-            throw new Error("Mesh does not exists.");
+            throw new Error("Sieć mesh nie istnieje.");
         }
         return Promise.resolve(mesh);
     }
@@ -50,10 +50,10 @@ export class MockMeshRepository implements IMeshRepository {
     update(ownerId: string | null, id: string, data: UpdateMesh): Promise<Mesh> {
         const mesh = this.meshes.find((m) => m.id === id);
         if (!mesh) {
-            throw new Error("Mesh does not exists.");
+            throw new Error("Sieć mesh nie istnieje.");
         }
         if (ownerId !== null && mesh.ownerId !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         const updatedMesh: Mesh = {
             ...mesh,

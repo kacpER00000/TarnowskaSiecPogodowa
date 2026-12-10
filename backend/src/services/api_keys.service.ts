@@ -28,7 +28,7 @@ export class ApiKeyService {
         try {
             const user = await this.userRepository.findById(ownerId);
             if (!user.active) {
-                throw new Error("Inactive user cannot create an API key.");
+                throw new Error("Nieaktywny użytkownik nie może utworzyć klucza API.");
             }
             const newApiKey = await this.apiKeyRepository.create(ownerId);
             return this.mapToDTO(newApiKey, newApiKey.apiKey);
@@ -40,7 +40,7 @@ export class ApiKeyService {
     public async getAll(accessToken?: JwtPayload): Promise<ApiKeyDTO[]> {
         try {
             if (accessToken && accessToken.role !== "admin") {
-                throw new Error("You do not have permission to view this resource.");
+                throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
             }
             const apiKeys = await this.apiKeyRepository.findAll();
             return apiKeys.map((apiKey) => this.mapToDTO(apiKey));
@@ -53,7 +53,7 @@ export class ApiKeyService {
         try {
             const apiKey = await this.apiKeyRepository.findById(id);
             if (apiKey.userId !== accessToken.userId && accessToken.role !== "admin") {
-                throw new Error("You do not have permission to view this resource.");
+                throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
             }
             return this.mapToDTO(apiKey);
         } catch (error) {
@@ -81,7 +81,7 @@ export class ApiKeyService {
     public async getByStationId(stationId: string, accessToken: JwtPayload): Promise<ApiKeyDTO[]> {
         try {
             if (accessToken.role !== "admin") {
-                throw new Error("You do not have permission to view this resource.");
+                throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
             }
             const apiKeys = await this.apiKeyRepository.findByStationId(stationId);
             return apiKeys.map((apiKey) => this.mapToDTO(apiKey));
@@ -93,7 +93,7 @@ export class ApiKeyService {
     public async getByUserId(userId: string, accessToken: JwtPayload): Promise<ApiKeyDTO[]> {
         try {
             if (accessToken.role !== "admin" && userId !== accessToken.userId) {
-                throw new Error("You do not have permission to view this resource.");
+                throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
             }
             await this.userRepository.findById(userId);
             const apiKeys = await this.apiKeyRepository.findByUserId(userId);
@@ -107,34 +107,34 @@ export class ApiKeyService {
         try {
             const user = await this.userRepository.findById(ownerId);
             if (!user.active) {
-                throw new Error("Inactive user cannot assign an API key.");
+                throw new Error("Nieaktywny użytkownik nie może przypisać klucza API.");
             }
             const apiKey = await this.apiKeyRepository.findById(id);
             if (apiKey.userId !== ownerId) {
-                throw new Error("You are not allowed to edit this resource.");
+                throw new Error("Brak uprawnień do edycji tego zasobu.");
             }
             if (apiKey.revokedAt) {
-                throw new Error("Cannot assign a revoked API key.");
+                throw new Error("Nie można przypisać unieważnionego klucza API.");
             }
             if (new Date(apiKey.expiresAt).getTime() <= Date.now()) {
-                throw new Error("Cannot assign an expired API key.");
+                throw new Error("Nie można przypisać wygasłego klucza API.");
             }
             if (apiKey.stationId) {
-                throw new Error("This API key is already assigned to a station.");
+                throw new Error("Ten klucz API już jest przypisany do stacji.");
             }
 
             const station = await this.stationRepository.findById(stationId);
             if (station.ownerId !== ownerId) {
-                throw new Error("You are not allowed to assign an API key to this station.");
+                throw new Error("Brak uprawnień do przypisania klucza API do tej stacji.");
             }
             if (!station.meshId) {
-                throw new Error("Cannot activate a station without an assigned mesh.");
+                throw new Error("Nie można aktywować stacji bez przypisanej sieci mesh.");
             }
 
             const apiKeyEntries = await this.apiKeyRepository.findByStationId(stationId);
             const anyActive = apiKeyEntries.some((entry) => !entry.revokedAt);
             if (anyActive) {
-                throw new Error("Station already has an active API key.");
+                throw new Error("Stacja już ma aktywny klucz API.");
             }
 
             await this.stationRepository.update(ownerId, station.id, { active: true });
@@ -150,10 +150,10 @@ export class ApiKeyService {
             const isAdmin = accessToken.role === "admin";
 
             if (apiKey.userId !== accessToken.userId && !isAdmin) {
-                throw new Error("You do not have permission to edit this resource.");
+                throw new Error("Brak uprawnień do edycji tego zasobu.");
             }
             if (apiKey.revokedAt) {
-                throw new Error("API key is already revoked.");
+                throw new Error("Klucz API już jest unieważniony.");
             }
             if (apiKey.stationId) {
                 await this.stationRepository.update(apiKey.userId, apiKey.stationId, { active: false });

@@ -24,7 +24,8 @@ export class UserService {
                 userId: user.id,
                 email: user.email,
                 login: user.login,
-                birthdate: format(new Date(user.birthdate), "dd-MM-yyyy")
+                birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
+                role: user.role,
             };
         } catch (error) {
             throw error;
@@ -33,7 +34,7 @@ export class UserService {
 
     public async getUserInfo(userId: string, access_token: JwtPayload): Promise<UserDTO> {
         if(userId !== access_token.userId && access_token.role !== 'admin'){
-            throw new Error("You do not have permission to view this resource.");
+            throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
         }
         try {
             const user = await this.userRepository.findById(userId);
@@ -42,6 +43,7 @@ export class UserService {
                 email: user.email,
                 login: user.login,
                 birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
+                role: user.role,
             };
         } catch (error) {
             throw error;
@@ -70,7 +72,7 @@ export class UserService {
 
     public async changeUserActiveStatus(userId: string, access_token: JwtPayload, status: boolean): Promise<void> {
         if(userId !== access_token.userId && access_token.role !== 'admin'){
-            throw new Error("You do not have permission to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         await this.userRepository.findById(userId);
         await this.userRepository.update(userId, { active: status });
@@ -82,7 +84,7 @@ export class UserService {
 
     public async deleteUser(userId: string, access_token: JwtPayload): Promise<boolean> {
         if(userId !== access_token.userId && access_token.role !== 'admin'){
-            throw new Error("You do not have permission to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         await this.userRepository.findById(userId);
 
@@ -132,11 +134,11 @@ export class UserService {
     }
     public async updateUserPassword(userId: string, access_token: JwtPayload, updateUserRequest: UpdateUserRequest): Promise<void> {
         if(userId !== access_token.userId && access_token.role !== 'admin'){
-            throw new Error("You do not have permission to view this resource.");
+            throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
         }
         const user = await this.userRepository.findById(userId);
         if (!user.active) {
-            throw new Error("Inactive user cannot update profile.");
+            throw new Error("Nieaktywny użytkownik nie może zaktualizować profilu.");
         }
         const allUsers = await this.userRepository.findAll();
 
@@ -147,7 +149,7 @@ export class UserService {
                 (u) => u.id !== userId && u.email === updateUserRequest.email
             );
             if (emailTaken) {
-                throw new Error("User with this e-mail already exists");
+                throw new Error("Użytkownik z tym adresem e-mail już istnieje.");
             }
             updateData.email = updateUserRequest.email;
         }
@@ -158,20 +160,20 @@ export class UserService {
 
         if (updateUserRequest.login) {
             if (user.login === updateUserRequest.login) {
-                throw new Error("New login must be different from old login");
+                throw new Error("Nowy login musi różnić się od obecnego.");
             }
             const loginTaken = allUsers.some(
                 (u) => u.id !== userId && u.login === updateUserRequest.login
             );
             if (loginTaken) {
-                throw new Error("User with this login already exists");
+                throw new Error("Użytkownik z tym loginem już istnieje.");
             }
             updateData.login = updateUserRequest.login;
         }
 
         if (updateUserRequest.password) {
             if (await compare(updateUserRequest.password, user.passwordHash)) {
-                throw new Error("New password must be different from old one");
+                throw new Error("Nowe hasło musi różnić się od obecnego.");
             }
             const salt = await genSalt(10);
             updateData.passwordHash = await hash(updateUserRequest.password, salt);
@@ -184,7 +186,7 @@ export class UserService {
         try {
             const user = await this.userRepository.findByLogin(login);
             if (!user.active) {
-                throw new Error("User account is inactive.");
+                throw new Error("Konto użytkownika jest nieaktywne.");
             }
             const isPasswordValid = await compare(password, user.passwordHash);
             return isPasswordValid
@@ -201,11 +203,21 @@ export class UserService {
         }
     }
 
-    public getUsers = async (loggedUserId: string, page: number): Promise<UserListDTO> => {
+    public getUsers = async (loggedUserId: string, page: number, search?: string): Promise<UserListDTO> => {
         const allUsers = await this.userRepository.findAll();
-        const filteredUsers = allUsers.filter(
-            (user) => user.role === 'user' && user.id !== loggedUserId
-        );
+        const normalizedSearch = search?.trim().toLowerCase();
+        const filteredUsers = allUsers.filter((user) => {
+            if (user.role !== "user" || user.id === loggedUserId) {
+                return false;
+            }
+            if (!normalizedSearch) {
+                return true;
+            }
+            return (
+                user.login.toLowerCase().includes(normalizedSearch) ||
+                user.email.toLowerCase().includes(normalizedSearch)
+            );
+        });
 
         const totalLength = filteredUsers.length;
         const pageCount = Math.ceil(totalLength / this.PAGE_SIZE);
@@ -220,6 +232,7 @@ export class UserService {
             email: user.email,
             login: user.login,
             birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
+            role: user.role,
         }));
 
         return {

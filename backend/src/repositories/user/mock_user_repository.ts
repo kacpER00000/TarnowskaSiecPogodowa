@@ -13,13 +13,13 @@ export class MockUserRepository implements IUserRepository {
         const foundUserWithEmail = this.users.find((user) => user.email === data.email);
 
         if (foundUserWithEmail) {
-            throw new Error("User with this e-mail already exists");
+            throw new Error("Użytkownik z tym adresem e-mail już istnieje.");
         }
 
         const foundUserWithLogin = this.users.find((user) => user.login === data.login);
 
         if (foundUserWithLogin) {
-            throw new Error("User with this login already exists");
+            throw new Error("Użytkownik z tym loginem już istnieje.");
         }
         const salt = await genSalt(10);
         const hashedPassword = await hash(data.password, salt);
@@ -42,7 +42,7 @@ export class MockUserRepository implements IUserRepository {
     delete(id: string): Promise<boolean> {
         const user: User | undefined = this.users.find((user) => user.id === id);
         if(!user) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         this.users.splice(this.users.indexOf(user), 1);
         return Promise.resolve(true);
@@ -55,7 +55,7 @@ export class MockUserRepository implements IUserRepository {
     findByEmail(email: string): Promise<User> {
         const user = this.users.find((user) => user.email === email);
         if(!user) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         return Promise.resolve(user);
     }
@@ -63,7 +63,7 @@ export class MockUserRepository implements IUserRepository {
     findById(id: string): Promise<User> {
         const user = this.users.find((user) => user.id === id);
         if(!user) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         return Promise.resolve(user);
     }
@@ -71,7 +71,7 @@ export class MockUserRepository implements IUserRepository {
     findByLogin(login: string): Promise<User> {
         const user = this.users.find((user) => user.login === login);
         if(!user) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
         return Promise.resolve(user);
     }
@@ -79,7 +79,7 @@ export class MockUserRepository implements IUserRepository {
     update(id: string, data: UpdateUserDTO): Promise<User> {
         const user = this.users.find((user) => user.id === id);
         if(!user) {
-            throw new Error("User does not exist");
+            throw new Error("Użytkownik nie istnieje.");
         }
 
         const updatedUser = {

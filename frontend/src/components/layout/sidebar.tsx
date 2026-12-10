@@ -7,11 +7,14 @@ import {Menu, X} from "lucide-react";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 import Image from "next/image";
+import {useQuery} from "@tanstack/react-query";
+import {useSession} from "@/src/providers/session_provider";
 
 const Sidebar = () => {
     const [open, setOpen] = useState(false);
     const pathname = usePathname();
     const [prevPathname, setPrevPathname] = useState(pathname);
+    const { user } = useSession();
 
     if(pathname !== prevPathname){
         setPrevPathname(pathname);
@@ -51,26 +54,27 @@ const Sidebar = () => {
                             Prognoza pogody
                         </p>
                     </Link>
-                    <Link href="/statistics" className="group flex w-full justify-center px-6 hover:bg-[#264D92] duration-200 py-2 rounded-lg">
+                    {user && <Link href="/statistics"
+                           className="group flex w-full justify-center px-6 hover:bg-[#264D92] duration-200 py-2 rounded-lg">
                         <p className="group-hover:text-white font-medium text-base text-black text-center">
                             Statystyki pogodowe
                         </p>
-                    </Link>
-                    <Link href="/meshes" className="group flex w-full justify-center px-6 hover:bg-[#264D92] duration-200 py-2 rounded-lg">
+                    </Link>}
+                    {user && <Link href="/meshes" className="group flex w-full justify-center px-6 hover:bg-[#264D92] duration-200 py-2 rounded-lg">
                         <p className="group-hover:text-white font-medium text-base text-black text-center">
                             Lista mesh
                         </p>
-                    </Link>
-                    <Link href="/stations" className="group flex w-full justify-center px-6 hover:bg-[#264D92] duration-200 py-2 rounded-lg">
+                    </Link>}
+                    {user && <Link href="/stations" className="group flex w-full justify-center px-6 hover:bg-[#264D92] duration-200 py-2 rounded-lg">
                         <p className="group-hover:text-white font-medium text-base text-black text-center">
                             Lista stacji
                         </p>
-                    </Link>
-                    <Link href="/stations/map" className="group flex w-full justify-center px-6 hover:bg-[#264D92] duration-200 py-2 rounded-lg">
+                    </Link>}
+                    {user && <Link href="/stations/map" className="group flex w-full justify-center px-6 hover:bg-[#264D92] duration-200 py-2 rounded-lg">
                         <p className="group-hover:text-white font-medium text-base text-black text-center">
                             Mapa stacji
                         </p>
-                    </Link>
+                    </Link>}
                 </div>
                 <div className="w-full mx-auto">
                     <DrawerFooter>

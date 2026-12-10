@@ -30,10 +30,10 @@ export class MockStationRepository implements IStationRepository {
     delete(ownerId: string | null, id: string): Promise<boolean> {
         const station: Station | undefined = this.stations.find((s) => s.id === id);
         if (!station) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         if (ownerId !== null && station.ownerId !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         const updatedStation  = {...station, active: false};
         this.stations = this.stations.map((station) => station.id === updatedStation.id ? updatedStation : station);
@@ -47,7 +47,7 @@ export class MockStationRepository implements IStationRepository {
     findById(id: string): Promise<Station> {
         const station = this.stations.find((s) => s.id === id);
         if (!station) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         return Promise.resolve(station);
     }
@@ -65,10 +65,10 @@ export class MockStationRepository implements IStationRepository {
     update(ownerId: string | null, id: string, data: UpdateStationRequest): Promise<Station> {
         const station = this.stations.find((s) => s.id === id);
         if (!station) {
-            throw new Error(`Station ${id} not found`);
+            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
         if (ownerId !== null && station.ownerId !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         const updatedStation: Station = {
             ...station,

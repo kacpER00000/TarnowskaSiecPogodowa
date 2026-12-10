@@ -1,16 +1,43 @@
-import { Button } from "@base-ui/react";
-import ApiKeyCard from "@/src/components/cards/api_key_card";
+"use client";
 
-const mockApiKeys = [
-    { id: "1", keyName: "Klucz - 1", ownerName: "Jan Kowalski" },
-    { id: "2", keyName: "Klucz - 2", ownerName: "Jan Kowalski" },
-    { id: "3", keyName: "Klucz - 3", ownerName: "Jan Kowalski" },
-    { id: "4", keyName: "Klucz - 4", ownerName: "Jan Kowalski" },
-    { id: "5", keyName: "Klucz - 5", ownerName: "Jan Kowalski" },
-    { id: "6", keyName: "Klucz - 6", ownerName: "Jan Kowalski" },
-];
+import { useState } from "react";
+import { Button } from "@base-ui/react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import ApiKeyCard from "@/src/components/cards/api_key_card";
+import LoadingFallback from "@/src/components/feedback/loading_fallback";
+import { ApiError, apiKeysApi, stationsApi } from "@/src/api";
 
 const ApiKeysView = () => {
+    const queryClient = useQueryClient();
+    const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
+
+    const {
+        data: apiKeys = [],
+        isLoading,
+        isError,
+    } = useQuery({
+        queryKey: ["adminApiKeys"],
+        queryFn: () => apiKeysApi.getApiKeys(),
+    });
+
+    const { data: stations = [] } = useQuery({
+        queryKey: ["adminStations"],
+        queryFn: () => stationsApi.getStations(),
+    });
+
+    const createKeyMutation = useMutation({
+        mutationFn: () => apiKeysApi.createApiKey(),
+        onSuccess: async (created) => {
+            if (created.apiKey) {
+                setCreatedRawKey(created.apiKey);
+            }
+            await queryClient.invalidateQueries({ queryKey: ["adminApiKeys"] });
+        },
+    });
+
+    if (isLoading) return <LoadingFallback message="Ładowanie kluczy API..." />;
+    if (isError) return <p className="p-6">Nie udało się pobrać kluczy API.</p>;
+
     return (
         <section className="flex-1 p-6">
             <div className="flex items-start justify-between gap-4 mb-5">
@@ -19,23 +46,51 @@ const ApiKeysView = () => {
                         Zarządzanie kluczami API
                     </h1>
                 </div>
-                <Button className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0">
-                    Dodaj klucz API
+                <Button
+                    onClick={() => createKeyMutation.mutate()}
+                    disabled={createKeyMutation.isPending}
+                    className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                    {createKeyMutation.isPending
+                        ? "Generowanie..."
+                        : "Dodaj klucz API"}
                 </Button>
             </div>
+
+            {createdRawKey && (
+                <div className="mb-4 p-4 rounded-lg bg-[#FFE200] text-black text-sm flex flex-col gap-1">
+                    <p className="font-bold">
+                        Nowy klucz API (zapisz go — nie będzie wyświetlony
+                        ponownie):
+                    </p>
+                    <code className="break-all bg-white px-2 py-1 rounded">
+                        {createdRawKey}
+                    </code>
+                </div>
+            )}
+
+            {createKeyMutation.isError && (
+                <p role="alert" className="mb-4 text-xs text-red-600">
+                    {createKeyMutation.error instanceof ApiError
+                        ? createKeyMutation.error.message
+                        : "Nie udało się utworzyć klucza API."}
+                </p>
+            )}
+
             <div className="flex flex-col gap-3">
-                {mockApiKeys.map((apiKey) => (
-                    <ApiKeyCard
-                        key={apiKey.id}
-                        keyName={apiKey.keyName}
-                        ownerName={apiKey.ownerName}
-                    />
-                ))}
-            </div>
-            <div className="flex justify-center mt-5">
-                <Button className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-6 py-2 rounded-lg cursor-pointer duration-200">
-                    Załaduj więcej
-                </Button>
+                {apiKeys.length === 0 ?
+                    <span className="text-sm text-gray-500">
+                        Nie znaleziono kluczy
+                    </span>
+                    :
+                    apiKeys.map((apiKey) => (
+                        <ApiKeyCard
+                            key={apiKey.id}
+                            apiKey={apiKey}
+                            stations={stations}
+                        />
+                    ))
+                }
             </div>
         </section>
     );

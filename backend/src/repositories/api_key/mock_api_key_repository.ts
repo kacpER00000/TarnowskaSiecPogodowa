@@ -37,10 +37,10 @@ export class MockApiKeyRepository implements IApiKeyRepository {
     delete(ownerId: string, id: string): Promise<boolean> {
         const apiKeyEntry = this.apiKeys.find((entry) => entry.id === id);
         if (!apiKeyEntry) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         if (apiKeyEntry.userId !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         const revokedApiKeyEntry = { ...apiKeyEntry, revokedAt: new Date(), stationId: null };
         this.apiKeys = this.apiKeys.map((entry) => entry.id === revokedApiKeyEntry.id ? revokedApiKeyEntry : entry);
@@ -63,7 +63,7 @@ export class MockApiKeyRepository implements IApiKeyRepository {
     findById(id: string): Promise<ApiKey> {
         const apiKey = this.apiKeys.find((k) => k.id === id);
         if (!apiKey) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         return Promise.resolve(apiKey);
     }
@@ -91,10 +91,10 @@ export class MockApiKeyRepository implements IApiKeyRepository {
     update(ownerId: string, id: string, data: UpdateApiKeyDTO): Promise<ApiKey> {
         const apiKey = this.apiKeys.find((k) => k.id === id);
         if (!apiKey) {
-            throw new Error("Api key not found");
+            throw new Error("Nie znaleziono klucza API.");
         }
         if(apiKey.userId !== ownerId) {
-            throw new Error("You are not allowed to edit this resource.");
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
         const updatedApiKey: ApiKey = {

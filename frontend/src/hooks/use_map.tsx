@@ -3,12 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { LatLng, LeafletMap, Marker as LeafletMarker } from "leaflet";
 import "leaflet/dist/leaflet.css";
-
-export type GeoCoordinates = {
-    stationName?: string;
-    latitude: number;
-    longitude: number;
-};
+import { StationDTO } from "../api";
 
 type MapHookReturnType = {
     mapContainerRef: RefObject<HTMLDivElement | null>;
@@ -17,21 +12,27 @@ type MapHookReturnType = {
 };
 
 type MapHookProps = {
-    stations: GeoCoordinates[];
+    stations: StationDTO[];
     addMarkerAction?: (latlng: LatLng) => void;
+    clickMarkerAction?: (stationId: string) => void;
 };
 
-export const useMap = ({ stations, addMarkerAction }: MapHookProps): MapHookReturnType => {
+export const useMap = ({ stations, addMarkerAction, clickMarkerAction }: MapHookProps): MapHookReturnType => {
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
     const mapInstanceRef = useRef<LeafletMap | null>(null);
     const selectedMarkerRef = useRef<LeafletMarker | null>(null);
     const addMarkerActionRef = useRef(addMarkerAction);
+    const clickMarkerActionRef = useRef(clickMarkerAction);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | undefined>();
 
     useEffect(() => {
         addMarkerActionRef.current = addMarkerAction;
     }, [addMarkerAction]);
+
+    useEffect(() => {
+        clickMarkerActionRef.current = clickMarkerAction;
+    }, [clickMarkerAction])
 
     useEffect(() => {
         if (!mapContainerRef.current || mapInstanceRef.current) return;
@@ -73,9 +74,22 @@ export const useMap = ({ stations, addMarkerAction }: MapHookProps): MapHookRetu
 
                 const markersLayer = new LayerGroup();
                 stations.forEach((station) => {
-                    new Marker([station.latitude, station.longitude], { icon: customIcon })
+                    const marker = new Marker([station.lat, station.lng], { icon: customIcon })
                         .addTo(markersLayer)
-                        .bindPopup(`<strong>${station.stationName}</strong>`);
+                        .bindPopup(`
+                            <div>
+                                <strong>${station.name}</strong>
+                                <hr/>
+                                <p>Szerokość geo.: ${station.lat}</p>
+                                <p>Wysokość geo.: ${station.lng}</p>
+                                <p>Wysokość n.p.m.: ${station.elevation}</p>
+                            </div>
+                        `);
+                    if(clickMarkerActionRef.current !== undefined){
+                        marker.on('click', () => {
+                            clickMarkerActionRef.current?.(station.id);
+                        })
+                    }
                 });
                 markersLayer.addTo(map);
 

@@ -4,6 +4,8 @@ import "../globals.css";
 import Navbar from "@/src/components/layout/navbar";
 import { cn } from "@/lib/utils";
 import AccountSidebar from "@/src/components/layout/account_sidebar";
+import QueryProvider from "@/src/providers/query_provider";
+import {SessionProvider} from "@/src/providers/session_provider";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -43,11 +45,15 @@ export default function AccountLayout({ children }: LayoutProps<"/">) {
             )}
         >
             <body className="min-h-full flex flex-col">
-                <Navbar />
-                <div className="flex flex-1">
-                    <AccountSidebar />
-                    {children}
-                </div>
+                <QueryProvider>
+                    <SessionProvider>
+                        <Navbar />
+                        <div className="flex flex-1">
+                            <AccountSidebar />
+                            {children}
+                        </div>
+                    </SessionProvider>
+                </QueryProvider>
             </body>
         </html>
     );

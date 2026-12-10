@@ -17,16 +17,41 @@ export function resolveStatusCode(error: unknown): number {
     }
     if (error instanceof Error) {
         const msg = error.message.toLowerCase();
-        if (msg.includes("not found") || msg.includes("does not exist")) {
+        if (
+            msg.includes("nie znaleziono") ||
+            msg.includes("nie istnieje") ||
+            msg.includes("not found") ||
+            msg.includes("does not exist")
+        ) {
             return 404;
         }
-        if (msg.includes("not allowed") || msg.includes("inactive") || msg.includes("permission")) {
+        if (
+            msg.includes("brak uprawnień") ||
+            msg.includes("nie masz uprawnień") ||
+            msg.includes("nieaktywn") ||
+            msg.includes("not allowed") ||
+            msg.includes("inactive") ||
+            msg.includes("permission")
+        ) {
             return 403;
         }
-        if (msg.includes("already ")) {
+        if (
+            msg.includes("już istnieje") ||
+            msg.includes("już jest") ||
+            msg.includes("już ma") ||
+            msg.includes("już zasubskrybowan") ||
+            msg.includes("already ")
+        ) {
             return 409;
         }
         if (
+            msg.includes("musi ") ||
+            msg.includes("muszą ") ||
+            msg.includes("nie może") ||
+            msg.includes("nie można") ||
+            msg.includes("poza realistycznym zakresem") ||
+            msg.includes("nieprawidłow") ||
+            msg.includes("podaj ") ||
             msg.includes("must be") ||
             msg.includes("cannot") ||
             msg.includes("out of realistic range") ||
@@ -44,7 +69,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
 
     if (err instanceof ZodError) {
         res.status(400).json({
-            error: "Validation Error",
+            error: "Błąd walidacji",
             details: err.issues.map((issue) => ({
                 path: issue.path.join("."),
                 message: issue.message,
@@ -61,6 +86,6 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     }
 
     res.status(500).json({
-        error: "Internal Server Error",
+        error: "Wewnętrzny błąd serwera",
     });
 }

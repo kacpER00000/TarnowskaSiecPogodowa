@@ -1,6 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import type { ReadingService } from "../services/readings.service.js";
-import { AddReadingSchema } from "../types/types.js";
+import {AddReadingSchema, MetricTypeSchema} from "../types/types.js";
 import { HttpError } from "./error_handler.js";
 import type { ApiKeyService } from "../services/api_keys.service.js";
 
@@ -15,14 +15,15 @@ export class ReadingController {
     private initializeRoutes(): void {
         this.router.get("/station/:stationId", this.getByStationId);
         this.router.get("/station/:stationId/latest", this.getLatestByStationId);
-        this.router.get("/station/:stationId/range", this.getByDatesBetween);
+        this.router.get("/station/:stationId/latest-reading", this.getLatestReadingByStationId);
+        this.router.get("/station/:stationId/range", this.getMetricByDatesBetween);
         this.router.post("/", this.create);
     }
 
     private extractApiKey(req: Request): string {
         const apiKey = req.headers["x-api-key"] as string | undefined;
         if (!apiKey) {
-            throw new HttpError(401, "API key is required to send a reading.");
+            throw new HttpError(401, "Klucz API jest wymagany do wysłania odczytu.");
         }
         return apiKey;
     }
@@ -42,7 +43,7 @@ export class ReadingController {
             const stationId = req.params.stationId as string;
             const hours = req.query.hours ? parseInt(req.query.hours as string, 10) : 1;
             if (isNaN(hours) || hours <= 0) {
-                throw new HttpError(400, "Query parameter 'hours' must be a positive number.");
+                throw new HttpError(400, "Parametr zapytania 'hours' musi być liczbą dodatnią.");
             }
             const readings = await this.readingService.getLatestByStationId(stationId, hours);
             res.status(200).json(readings);
@@ -51,24 +52,44 @@ export class ReadingController {
         }
     };
 
-    public getByDatesBetween = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    public getLatestReadingByStationId = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const stationId = req.params.stationId as string;
-            const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
+            const reading = await this.readingService.getLatestReadingByStationId(stationId);
+            if (!reading) {
+                throw new HttpError(404, "Nie znaleziono odczytów dla tej stacji.");
+            }
+            res.status(200).json(reading);
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    public getMetricByDatesBetween = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const stationId = req.params.stationId as string;
+            const { startDate, endDate, metricType } = req.query as { startDate?: string; endDate?: string, metricType?: string };
             if (!startDate) {
-                throw new HttpError(400, "Query parameter 'startDate' is required.");
+                throw new HttpError(400, "Parametr zapytania 'startDate' jest wymagany.");
             }
             const parsedStart = new Date(startDate);
             if (isNaN(parsedStart.getTime())) {
-                throw new HttpError(400, "Invalid 'startDate' format.");
+                throw new HttpError(400, "Nieprawidłowy format daty 'startDate'.");
             }
             const parsedEnd = endDate ? new Date(endDate) : undefined;
             if (parsedEnd && isNaN(parsedEnd.getTime())) {
-                throw new HttpError(400, "Invalid 'endDate' format.");
+                throw new HttpError(400, "Nieprawidłowy format daty 'endDate'.");
             }
 
-            const readings = await this.readingService.getByStationIdAndDatesBetween(
+            const metricParsed = MetricTypeSchema.safeParse({metric: metricType});
+            if(!metricParsed.success){
+                throw new HttpError(400, "Nieprawidłowy typ metryki.");
+            }
+            const { metric } = metricParsed.data;
+
+            const readings = await this.readingService.getMetricByStationIdAndDatesBetween(
                 stationId,
+                metric,
                 parsedStart,
                 parsedEnd
             );
@@ -87,7 +108,7 @@ export class ReadingController {
                 !apiKeyEntry.stationId ||
                 new Date(apiKeyEntry.expiresAt).getTime() <= Date.now()
             ) {
-                throw new HttpError(403, "Provided API key is invalid, expired, or revoked.");
+                throw new HttpError(403, "Podany klucz API jest nieprawidłowy, wygasł lub został unieważniony.");
             }
             const parsed = AddReadingSchema.parse({ body: req.body });
             const created = await this.readingService.create(apiKeyEntry.stationId, parsed.body);

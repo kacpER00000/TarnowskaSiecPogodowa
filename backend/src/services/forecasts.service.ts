@@ -1,6 +1,6 @@
 import type { IForecastRepository } from "../repositories/forecast/forecasts.repository.js";
 import type { IReadingRepository } from "../repositories/reading/readings.repository.js";
-import type { WeatherPredictor } from "../predictor/weather_predictor.js";
+import type { WeatherPrediction, WeatherPredictor } from "../predictor/weather_predictor.js";
 import type { Forecast } from "../models/forecasts.model.js";
 import type { Reading } from "../models/readings.model.js";
 import type { ForecastDTO } from "../types/types.js";
@@ -16,8 +16,19 @@ export class ForecastService {
         return {
             id: forecast.id,
             createdAt: forecast.createdAt,
-            predictions: forecast.predictions,
+            predictions: forecast.predictions.map(this.roundPredictions),
         };
+    }
+
+    private roundPredictions(prediction: WeatherPrediction): WeatherPrediction {
+        return {
+            ...prediction,
+            temperature: Math.round(prediction.temperature),
+            pressure: Math.round(prediction.pressure),
+            humidity: Math.round(prediction.humidity),
+            rainPerHour: Math.round(prediction.rainPerHour)
+
+        }
     }
 
     private aggregateReadingsIntoSteps(readings: Reading[], stepsCount = 12): Reading[] {
@@ -96,7 +107,7 @@ export class ForecastService {
         try {
             const effectiveEndDate = endDate ?? new Date();
             if (startDate > effectiveEndDate) {
-                throw new Error("Start date cannot be after end date.");
+                throw new Error("Data początkowa nie może być późniejsza niż data końcowa.");
             }
             const forecasts = await this.forecastRepository.findByDatesBetween(startDate, endDate);
             return forecasts.map((forecast) => this.mapToDTO(forecast));

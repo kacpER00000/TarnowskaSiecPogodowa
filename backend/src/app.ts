@@ -18,6 +18,8 @@ import {
     stationService,
     telegramService,
     userController,
+    weatherController,
+    weatherService,
 } from "./containers.js";
 import { format } from "date-fns";
 import { errorHandler } from "./controllers/error_handler.js";
@@ -28,7 +30,10 @@ import cookieParser from "cookie-parser";
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+    origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
+    credentials: true,
+}));
 app.use(express.json());
 app.use(cookieParser());
 connectToDb();
@@ -40,6 +45,7 @@ app.use("/api/stations", stationController.router);
 app.use("/api/api-keys", apiKeyController.router);
 app.use("/api/readings", readingController.router);
 app.use("/api/forecasts", forecastController.router);
+app.use("/api/weather", weatherController.router);
 
 app.use(errorHandler);
 
@@ -150,7 +156,7 @@ bot.command('stations', async (ctx) => {
                     `  • Status: ${station.active ? 'Active' : 'Inactive'}\n` +
                     `  • Coordinates: ${station.lat}, ${station.lng}\n` +
                     `  • Elevation: ${station.elevation} m\n` +
-                    `  • Mesh ID: ${station.meshId}`
+                    `  • Mesh: ${station.mesh ? `${station.mesh.name} (${station.mesh.id})` : 'None'}`
             )
             .join('\n\n');
 
@@ -348,6 +354,7 @@ schedule('*/5 * * * *', async () => {
                 pm10: randomBetween(10, 75, 0),
             });
         }
+        await weatherService.addCurrentWeather();
         console.log(`Added ${activeStations.length} readings`);
     } catch (err) {
         console.error("Simulation error:", err);

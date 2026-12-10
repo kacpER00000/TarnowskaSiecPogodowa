@@ -14,17 +14,12 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 
-export function DatePickerWithRange() {
-    const [date, setDate] = React.useState<DateRange | undefined>(undefined);
+type DatePickerWithRangeProps = {
+    date: DateRange | undefined;
+    setDate: React.Dispatch<React.SetStateAction<DateRange | undefined>>
+}
 
-    React.useEffect(() => {
-        const to = new Date(new Date());
-
-        setDate({
-            from: subDays(to, 1),
-            to: to,
-        });
-    }, []);
+export function DatePickerWithRange({date, setDate}: DatePickerWithRangeProps) {
 
     return (
         <Field className="mx-auto w-60">

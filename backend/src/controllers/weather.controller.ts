@@ -1,0 +1,41 @@
+import { Router, type NextFunction, type Request, type Response } from "express";
+import type { WeatherService } from "../services/weather.service.js";
+import { HttpError } from "./error_handler.js";
+
+export class WeatherController {
+    public readonly router: Router;
+
+    constructor(private readonly weatherService: WeatherService) {
+        this.router = Router();
+        this.initializeRoutes();
+    }
+
+    private initializeRoutes(): void {
+        this.router.get("/latest", this.getLatest);
+        this.router.post("/", this.addCurrentWeather);
+    }
+
+    public getLatest = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const latest = await this.weatherService.getLatestWeather();
+            if (!latest) {
+                throw new HttpError(404, "Nie znaleziono danych pogodowych.");
+            }
+            res.status(200).json(latest);
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    public addCurrentWeather = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const created = await this.weatherService.addCurrentWeather();
+            if (!created) {
+                throw new HttpError(404, "Brak odczytów z aktywnych stacji do wyliczenia pogody.");
+            }
+            res.status(201).json(created);
+        } catch (error) {
+            next(error);
+        }
+    };
+}

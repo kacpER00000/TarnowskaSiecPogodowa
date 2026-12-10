@@ -16,14 +16,17 @@ import { Field, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { useMap, type GeoCoordinates } from "@/src/hooks/use_map";
+import { useMap  } from "@/src/hooks/use_map";
+import {
+    ApiError,
+    type AddStationRequest,
+    type MeshDTO,
+    stationsApi,
+    StationDTO,
+} from "@/src/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-const EMPTY_STATIONS: GeoCoordinates[] = [];
-
-const mockMeshes = [
-    { id: "1", name: "Tarnów - Północ" },
-    { id: "2", name: "Tarnów - Północ" },
-];
+const EMPTY_STATIONS: StationDTO[] = [];
 
 type StationLocationPickerProps = {
     onSelectLocation: (latlng: LatLng) => void;
@@ -51,24 +54,88 @@ const StationLocationPicker = ({ onSelectLocation }: StationLocationPickerProps)
     );
 };
 
-const AddStationDialog = () => {
+type AddStationDialogProps = {
+    meshes: MeshDTO[];
+}
+
+const AddStationDialog = ({meshes}: AddStationDialogProps) => {
+    const queryClient = useQueryClient();
     const [open, setOpen] = useState(false);
     const [name, setName] = useState("");
     const [latitude, setLatitude] = useState("");
     const [longitude, setLongitude] = useState("");
     const [elevation, setElevation] = useState("");
-    const [selectedMesh, setSelectedMesh] = useState(mockMeshes[0]?.id ?? "");
+    const [selectedMesh, setSelectedMesh] = useState(meshes[0]?.id ?? "");
+    const [validationError, setValidationError] = useState<string | null>(null);
 
     const handleSelectLocation = useCallback((latlng: LatLng) => {
         setLatitude(latlng.lat.toFixed(6));
         setLongitude(latlng.lng.toFixed(6));
     }, []);
 
+    const addStationMutation = useMutation({
+        mutationFn: (payload: AddStationRequest) =>
+            stationsApi.createStation(payload),
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["userStations"] }),
+                queryClient.invalidateQueries({ queryKey: ["adminStations"] }),
+                queryClient.invalidateQueries({ queryKey: ["userMeshes"] }),
+                queryClient.invalidateQueries({ queryKey: ["adminMeshes"] }),
+                queryClient.invalidateQueries({ queryKey: ["meshes"] }),
+            ]);
+            setValidationError(null);
+            setOpen(false);
+            setName("");
+            setLatitude("");
+            setLongitude("");
+            setElevation("");
+            setSelectedMesh(meshes[0]?.id ?? "");
+        },
+    });
+
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        // TODO: podpiąć wywołanie API dodawania stacji
-        setOpen(false);
+
+        const parsedLat = Number(latitude);
+        const parsedLng = Number(longitude);
+        const parsedElevation = Number(elevation);
+
+        if (
+            !name.trim() ||
+            latitude.trim() === "" ||
+            longitude.trim() === "" ||
+            elevation.trim() === "" ||
+            !Number.isFinite(parsedLat) ||
+            !Number.isFinite(parsedLng) ||
+            !Number.isFinite(parsedElevation)
+        ) {
+            setValidationError("Uzupełnij poprawnie nazwę oraz pola liczbowe.");
+            return;
+        }
+
+        if (!selectedMesh) {
+            setValidationError("Wybierz sieć mesh dla stacji.");
+            return;
+        }
+
+        setValidationError(null);
+        addStationMutation.mutate({
+            name: name.trim(),
+            lat: parsedLat,
+            lng: parsedLng,
+            elevation: parsedElevation,
+            meshId: selectedMesh,
+        });
     };
+
+    const errorMessage =
+        validationError ??
+        (addStationMutation.isError
+            ? addStationMutation.error instanceof ApiError
+                ? addStationMutation.error.message
+                : "Nie udało się dodać stacji."
+            : null);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -141,12 +208,12 @@ const AddStationDialog = () => {
                         <RadioGroup
                             value={selectedMesh}
                             onValueChange={(value) => setSelectedMesh(String(value))}
-                            className="flex flex-col gap-2.5 border border-gray-200 p-3 rounded-lg max-w-md w-full mx-auto"
+                            className="flex flex-col gap-2.5 border border-gray-200 p-3 rounded-lg max-w-md w-full mx-auto max-h-[200px] overflow-y-auto"
                         >
-                            {mockMeshes.map((mesh) => (
+                            {meshes.map((mesh) => (
                                 <label
                                     key={mesh.id}
-                                    className="flex items-center justify-between bg-[#FFE200] rounded-lg gap-3 px-4 py-3 cursor-pointer"
+                                    className="flex items-center justify-between bg-[#FFE200] rounded-lg gap-3 px-4 py-3 cursor-pointer shrink-0"
                                 >
                                     <div className="flex items-center gap-3">
                                         <div className="relative shrink-0">
@@ -169,12 +236,21 @@ const AddStationDialog = () => {
                         </RadioGroup>
                     </div>
 
+                    {errorMessage && (
+                        <p role="alert" className="text-xs text-red-600 text-center">
+                            {errorMessage}
+                        </p>
+                    )}
+
                     <DialogFooter>
                         <Button
                             type="submit"
-                            className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0"
+                            disabled={addStationMutation.isPending}
+                            className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                            Dodaj stacje
+                            {addStationMutation.isPending
+                                ? "Dodawanie..."
+                                : "Dodaj stacje"}
                         </Button>
                     </DialogFooter>
                 </form>

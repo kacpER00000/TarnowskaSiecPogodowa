@@ -1,7 +1,7 @@
 import type { Station } from '../../models/stations.model.js';
 import type {AddStationRequest} from "../../types/types.js";
 
-export type UpdateStationRequest = Partial<Omit<Station, 'id' | 'createdAt' | 'updatedAt'>>;
+export type UpdateStationRequest = Partial<Omit<Station, 'id' | 'createdAt' | 'updatedAt' | 'owner' | 'mesh'>>;
 
 export interface IStationRepository {
     findAll(): Promise<Station[]>;

@@ -24,7 +24,7 @@ export class AuthController {
     public logoutUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         res.clearCookie('access_token', {
             httpOnly: true,
-            secure: true,
+            secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict',
             path: '/',
         });
@@ -45,11 +45,11 @@ export class AuthController {
         try {
             const { login, password } = req.body as { login?: string; password?: string };
             if (!login || !password) {
-                throw new HttpError(400, "Login and password are required.");
+                throw new HttpError(400, "Login i hasło są wymagane.");
             }
             const user = await this.userService.getUserByLoginAndPassword(login, password);
             if (!user) {
-                throw new HttpError(401, "Invalid login or password.");
+                throw new HttpError(401, "Nieprawidłowy login lub hasło.");
             }
 
             const jwtPayload: JwtPayload = {
@@ -67,7 +67,7 @@ export class AuthController {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: 'strict',
-                maxAge: 60 * 60 * 1000,
+                maxAge: 24 * 60 * 60 * 1000,
                 path: '/'
             })
             res.status(200).json({ message: "Successfully login." });

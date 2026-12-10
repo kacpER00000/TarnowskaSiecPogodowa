@@ -33,10 +33,14 @@ describe("MeshController (/api/meshes)", () => {
         });
 
         assert.equal(res.status, 201);
-        const body = (await res.json()) as { id: string; name: string; ownerId: string };
+        const body = (await res.json()) as {
+            id: string;
+            name: string;
+            owner: { userId: string; login: string } | null;
+        };
         assert.ok(body.id);
         assert.equal(body.name, "Tarnów Centrum");
-        assert.equal(body.ownerId, ctx.regularUser.id);
+        assert.equal(body.owner?.userId, ctx.regularUser.id);
         createdMeshId = body.id;
     });
 
@@ -92,6 +96,51 @@ describe("MeshController (/api/meshes)", () => {
         assert.equal(res.status, 200);
         const body = (await res.json()) as { name: string };
         assert.equal(body.name, "Tarnów Śródmieście");
+    });
+
+    it("GET /api/meshes?search=... - filters meshes by search query (200 OK)", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/meshes?search=${encodeURIComponent("Śródmieście")}`, {
+            headers: { Cookie: ctx.otherUserCookie },
+        });
+
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as { id: string; name: string }[];
+        assert.equal(body.length, 1);
+        assert.equal(body[0]?.id, createdMeshId);
+    });
+
+    it("DELETE /api/meshes/:id/stations - owner can detach selected stations from mesh (204 No Content)", async () => {
+        const stationRes = await fetch(`${ctx.baseUrl}/api/stations`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Cookie: ctx.userCookie,
+            },
+            body: JSON.stringify({
+                name: "Stacja Do Wypięcia",
+                lat: 50.01,
+                lng: 20.99,
+                elevation: 210,
+                meshId: createdMeshId,
+            }),
+        });
+        const station = (await stationRes.json()) as { id: string };
+
+        const detachRes = await fetch(
+            `${ctx.baseUrl}/api/meshes/${createdMeshId}/stations?stationIds=${encodeURIComponent(station.id)}`,
+            {
+                method: "DELETE",
+                headers: { Cookie: ctx.userCookie },
+            }
+        );
+        assert.equal(detachRes.status, 204);
+
+        const checkRes = await fetch(`${ctx.baseUrl}/api/stations/${station.id}`, {
+            headers: { Cookie: ctx.userCookie },
+        });
+        const updatedStation = (await checkRes.json()) as { mesh: unknown; active: boolean };
+        assert.equal(updatedStation.mesh, null);
+        assert.equal(updatedStation.active, false);
     });
 
     it("DELETE /api/meshes/:id - admin can delete any mesh (204 No Content)", async () => {

@@ -2,17 +2,43 @@
 
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
+import { ApiError, authApi, type RegisterUserRequest } from "@/src/api";
 
 const RegisterView = () => {
+    const router = useRouter();
     const [email, setEmail] = useState("");
     const [login, setLogin] = useState("");
     const [password, setPassword] = useState("");
     const [birthDate, setBirthDate] = useState("");
 
+    const registerMutation = useMutation({
+        mutationFn: (payload: RegisterUserRequest) =>
+            authApi.registerUser(payload),
+        onSuccess: () => {
+            router.push("/login");
+        },
+    });
+
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        // TODO: podpiąć wywołanie API rejestracji
+        registerMutation.mutate({
+            email,
+            login,
+            password,
+            birthdate: birthDate,
+        });
     };
+
+    const errorMessages = registerMutation.isError
+        ? registerMutation.error instanceof ApiError
+            ? registerMutation.error.details?.length
+                ? registerMutation.error.details.map((d) => d.message)
+                : [registerMutation.error.message]
+            : ["Wystąpił błąd podczas rejestracji."]
+        : [];
 
     return (
         <main className="min-h-screen w-full flex items-center justify-center bg-white p-4">
@@ -55,7 +81,8 @@ const RegisterView = () => {
                                 required
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20"
+                                disabled={registerMutation.isPending}
+                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20 disabled:opacity-60"
                             />
                         </div>
 
@@ -74,7 +101,8 @@ const RegisterView = () => {
                                 required
                                 value={login}
                                 onChange={(e) => setLogin(e.target.value)}
-                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20"
+                                disabled={registerMutation.isPending}
+                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20 disabled:opacity-60"
                             />
                         </div>
 
@@ -93,7 +121,8 @@ const RegisterView = () => {
                                 required
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20"
+                                disabled={registerMutation.isPending}
+                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20 disabled:opacity-60"
                             />
                         </div>
 
@@ -112,16 +141,38 @@ const RegisterView = () => {
                                 required
                                 value={birthDate}
                                 onChange={(e) => setBirthDate(e.target.value)}
-                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20"
+                                disabled={registerMutation.isPending}
+                                className="w-full h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-black outline-none transition-colors focus:border-[#264D92] focus:ring-2 focus:ring-[#264D92]/20 disabled:opacity-60"
                             />
                         </div>
 
+                        {errorMessages.length > 0 && (
+                            <div
+                                role="alert"
+                                className="w-full max-w-[260px] flex flex-col gap-1 text-xs text-red-600 text-center"
+                            >
+                                {errorMessages.map((msg, idx) => (
+                                    <p key={idx}>{msg}</p>
+                                ))}
+                            </div>
+                        )}
+
                         <button
                             type="submit"
-                            className="mt-1 bg-[#FFE200] hover:bg-[#d0b800] text-black text-sm font-medium px-6 py-1.5 rounded-full transition-colors duration-200 cursor-pointer"
+                            disabled={registerMutation.isPending}
+                            className="mt-1 bg-[#FFE200] hover:bg-[#d0b800] text-black text-sm font-medium px-6 py-1.5 rounded-full transition-colors duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                            Zarejestruj się
+                            {registerMutation.isPending
+                                ? "Rejestrowanie..."
+                                : "Zarejestruj się"}
                         </button>
+
+                        <Link
+                            href="/login"
+                            className="text-xs text-[#264D92] underline hover:text-[#1b386b] transition-colors text-center"
+                        >
+                            Masz już konto? Zaloguj się!
+                        </Link>
                     </form>
                 </div>
             </div>

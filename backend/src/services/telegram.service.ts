@@ -26,7 +26,7 @@ export class TelegramService {
     public async subscribe(subscribeData: SubscribeTelegramRequest): Promise<TelegramSubscriptionDTO> {
         try {
             if (subscribeData.intervalMinutes <= 0) {
-                throw new Error("Interval in minutes must be greater than 0.");
+                throw new Error("Interwał w minutach musi być większy niż 0.");
             }
             const subscription = await this.telegramRepository.create(subscribeData);
             return this.mapToDTO(subscription);
@@ -56,7 +56,7 @@ export class TelegramService {
     public async update(chatId: string, updateData: UpdateTelegramSubscriptionDTO): Promise<TelegramSubscriptionDTO> {
         try {
             if (updateData.intervalMinutes !== undefined && updateData.intervalMinutes <= 0) {
-                throw new Error("Interval in minutes must be greater than 0.");
+                throw new Error("Interwał w minutach musi być większy niż 0.");
             }
             const updatedSubscription = await this.telegramRepository.update(chatId, updateData);
             return this.mapToDTO(updatedSubscription);

@@ -121,17 +121,31 @@ describe("ReadingController (/api/readings)", () => {
         assert.equal(body.length, 1);
     });
 
-    it("GET /api/readings/station/:stationId/range - returns readings within date range and 400 when startDate is missing", async () => {
+    it("GET /api/readings/station/:stationId/latest-reading - publicly returns the single most recent reading (200 OK)", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/readings/station/${stationId}/latest-reading`);
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as { id: string; stationId: string; temperature: number };
+        assert.equal(body.stationId, stationId);
+        assert.equal(body.temperature, 8.5);
+    });
+
+    it("GET /api/readings/station/:stationId/range - returns metric data points within date range and 400 when startDate or metricType is missing", async () => {
         const badRes = await fetch(`${ctx.baseUrl}/api/readings/station/${stationId}/range`);
         assert.equal(badRes.status, 400);
 
         const startDate = sub(new Date(), { hours: 1 }).toISOString();
-        const okRes = await fetch(
+        const missingMetricRes = await fetch(
             `${ctx.baseUrl}/api/readings/station/${stationId}/range?startDate=${encodeURIComponent(startDate)}`
         );
+        assert.equal(missingMetricRes.status, 400);
+
+        const okRes = await fetch(
+            `${ctx.baseUrl}/api/readings/station/${stationId}/range?startDate=${encodeURIComponent(startDate)}&metricType=temperature`
+        );
         assert.equal(okRes.status, 200);
-        const body = (await okRes.json()) as { id: string }[];
+        const body = (await okRes.json()) as { createdAt: string; value: number }[];
         assert.equal(body.length, 1);
+        assert.equal(body[0]?.value, 8.5);
     });
 
     it("POST /api/readings - returns 403 for a revoked API key", async () => {

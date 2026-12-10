@@ -12,7 +12,7 @@ export class MockTelegramRepository implements ITelegramRepository {
         const foundSubscription = this.subscriptions.find((sub) => sub.chatId === data.chatId);
         if (foundSubscription) {
             if (foundSubscription.active) {
-                throw new Error("You are already subscribed.");
+                throw new Error("Ten czat jest już zasubskrybowany.");
             }
             const reactivated: TelegramSubscription = {
                 ...foundSubscription,
@@ -36,7 +36,7 @@ export class MockTelegramRepository implements ITelegramRepository {
     delete(chatId: string): Promise<boolean> {
         const subscription: TelegramSubscription | undefined = this.subscriptions.find((s) => s.chatId === chatId);
         if (!subscription || !subscription.active) {
-            throw new Error("Active subscription for this chat was not found.");
+            throw new Error("Nie znaleziono aktywnej subskrypcji dla tego czatu.");
         }
         const updatedSubscription = { ...subscription, active: false };
         this.subscriptions = this.subscriptions.map((s) => s.id === updatedSubscription.id ? updatedSubscription : s);
@@ -50,7 +50,7 @@ export class MockTelegramRepository implements ITelegramRepository {
     findByChatId(chatId: string): Promise<TelegramSubscription> {
         const subscription = this.subscriptions.find((s) => s.chatId === chatId);
         if (!subscription) {
-            throw new Error(`Chat ${chatId} not found}`)
+            throw new Error(`Nie znaleziono czatu ${chatId}.`);
         }
         return Promise.resolve(subscription);
     }
@@ -58,7 +58,7 @@ export class MockTelegramRepository implements ITelegramRepository {
     update(chatId: string, data: UpdateTelegramSubscriptionDTO): Promise<TelegramSubscription> {
         const subscription = this.subscriptions.find((s) => s.chatId === chatId);
         if (!subscription) {
-            throw new Error(`Chat ${chatId} not found}`)
+            throw new Error(`Nie znaleziono czatu ${chatId}.`);
         }
         const updatedSubscription: TelegramSubscription = {
             ...subscription,

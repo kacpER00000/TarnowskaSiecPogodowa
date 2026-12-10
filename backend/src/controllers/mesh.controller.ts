@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import type { MeshService } from "../services/mesh.service.js";
 import { CreateMeshSchema, UpdateMeshSchema } from "../types/types.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
+import { HttpError } from "./error_handler.js";
 
 export class MeshController {
     public readonly router: Router;
@@ -16,12 +17,14 @@ export class MeshController {
         this.router.get("/:id", verifyToken, this.getById);
         this.router.post("/", verifyToken, this.create);
         this.router.put("/:id", verifyToken, this.update);
+        this.router.delete("/:id/stations", verifyToken, this.deleteStations);
         this.router.delete("/:id", verifyToken, this.delete);
     }
 
-    public getAll = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    public getAll = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const meshes = await this.meshService.getAll();
+            const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
+            const meshes = await this.meshService.getAll(search);
             res.status(200).json(meshes);
         } catch (error) {
             next(error);
@@ -64,6 +67,27 @@ export class MeshController {
         try {
             const id = req.params.id as string;
             await this.meshService.delete(id, req.access_token!);
+            res.status(204).send();
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    public deleteStations = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const raw = req.query.stationIds;
+            const stationIds = Array.isArray(raw)
+                ? raw.map(String).filter(Boolean)
+                : typeof raw === "string"
+                  ? raw.split(",").map((s) => s.trim()).filter(Boolean)
+                  : [];
+
+            if (stationIds.length === 0) {
+                throw new HttpError(400, "Parametr zapytania 'stationIds' jest wymagany.");
+            }
+
+            const id = req.params.id as string;
+            await this.meshService.deleteStationsFromMesh(id, req.access_token!, stationIds);
             res.status(204).send();
         } catch (error) {
             next(error);
