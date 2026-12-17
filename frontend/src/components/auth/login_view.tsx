@@ -118,6 +118,7 @@ const LoginView = () => {
 
                         <Link
                             href="/register"
+                            data-testid="register-link"
                             className="text-xs text-[#264D92] underline hover:text-[#1b386b] transition-colors text-center"
                         >
                             Nie masz konta? Zarejestruj się!
