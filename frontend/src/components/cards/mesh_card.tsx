@@ -107,7 +107,7 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
             : null);
 
     return (
-        <div className="w-full rounded-xl bg-[#264D92] text-white">
+        <div data-testid="mesh-card" className="w-full rounded-xl bg-[#264D92] text-white">
             <div className="flex flex-col">
                 <div
                     onClick={() => setExpanded((prev) => !prev)}
@@ -138,14 +138,15 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
                     </div>
                 </div>
                 {expanded && (
-                    <>
+                    <div data-testid="mesh-card-expanded">
                         <div className="w-full border-t border-white/80 my-1" />
                         <div className="w-1/2 max-w-lg px-6 py-4">
                             <div className="flex flex-col gap-3">
                                 <div className="flex flex-col gap-1">
-                                    <p className="text-sm font-medium">Nazwa</p>
+                                    <label htmlFor="name" className="text-sm font-medium">Nazwa</label>
                                     <div className="px-3 py-2 bg-white text-black rounded-lg">
                                         <Input
+                                            id="name"
                                             value={name}
                                             disabled={isPending}
                                             onChange={(e) =>
@@ -156,9 +157,10 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
                                     </div>
                                 </div>
                                 <div className="flex flex-col gap-1">
-                                    <p className="text-sm font-medium">Opis</p>
+                                    <label htmlFor="description" className="text-sm font-medium">Opis</label>
                                     <div className="p-2 bg-white text-black rounded-lg">
                                         <Textarea
+                                            id="description"
                                             value={description}
                                             disabled={isPending}
                                             onChange={(e) =>
@@ -180,6 +182,7 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
 
                                 <div className="flex items-center gap-3 pt-1">
                                     <Button
+                                        data-testid="update-mesh-button"
                                         onClick={handleUpdateMesh}
                                         disabled={isPending}
                                         className="w-fit bg-[#FFE200] hover:bg-[#d0b800] text-black text-center text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
@@ -189,6 +192,7 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
                                             : "Aktualizuj"}
                                     </Button>
                                     <Button
+                                        data-testid="delete-mesh-button"
                                         onClick={() =>
                                             deleteMeshMutation.mutate()
                                         }
@@ -262,6 +266,7 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
                                             ))}
                                         </div>
                                         <Button
+                                            data-testid="delete-station-from-mesh-button"
                                             onClick={() => {
                                                 if (
                                                     selectedStationIds.length >
@@ -290,7 +295,7 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
                                 )}
                             </div>
                         </div>
-                    </>
+                    </div>
                 )}
             </div>
         </div>

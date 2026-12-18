@@ -32,7 +32,7 @@ const Navbar = () => {
                 {!user ?
                     <Link
                         href="/login"
-                        data-testId="login-link"
+                        data-testid="login-link"
                         className="text-black bg-[#FFE200] h-fit px-8 py-2 rounded-lg hover:bg-[#d0b800] duration-200 cursor-pointer"
                     >
                         Zaloguj się
@@ -41,7 +41,7 @@ const Navbar = () => {
                     <div className="flex justify-center gap-3">
                         {user.role === "admin" &&
                             <Link
-                                data-testId="admin-panel"
+                                data-testid="admin-panel"
                                 href="/admin"
                                 className="text-black bg-[#FFE200] h-fit px-8 py-2 rounded-lg hover:bg-[#d0b800] duration-200 cursor-pointer"
                             >
@@ -50,19 +50,19 @@ const Navbar = () => {
                         }
                         <div className="relative">
                             <div
-                                data-testId="expander"
+                                data-testid="expander"
                                 onClick={() => setExpanded(!expanded)}
                                 className="text-black bg-[#FFE200] h-fit px-8 py-2 rounded-lg hover:bg-[#d0b800] duration-200 cursor-pointer"
                             >
                                 <User/>
                             </div>
                             {expanded && (
-                                <div data-testId="expanded" className="absolute right-0 mt-2 w-max min-w-44 bg-white shadow-lg rounded-md border z-50">
-                                    <Link data-testId="account-settings" className="block text-center p-3 whitespace-nowrap" href="/account">
+                                <div data-testid="expanded" className="absolute right-0 mt-2 w-max min-w-44 bg-white shadow-lg rounded-md border z-50">
+                                    <Link data-testid="account-settings" className="block text-center p-3 whitespace-nowrap" href="/account">
                                         Ustawienia konta
                                     </Link>
                                     <hr />
-                                    <div data-testId="logout" onClick={logout} className="text-center p-3 whitespace-nowrap cursor-pointer">
+                                    <div data-testid="logout" onClick={logout} className="text-center p-3 whitespace-nowrap cursor-pointer">
                                         <p className="text-red-700">Wyloguj się</p>
                                     </div>
                                 </div>

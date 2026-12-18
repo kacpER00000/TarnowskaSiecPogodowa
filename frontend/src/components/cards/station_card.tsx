@@ -97,7 +97,7 @@ const StationCard = ({ station, meshes }: StationCardProps) => {
             : null);
 
     return (
-        <div className="w-full rounded-xl bg-[#264D92] text-white">
+        <div data-testid="station-card" className="w-full rounded-xl bg-[#264D92] text-white">
             <div className="flex flex-col">
                 <div
                     onClick={() => setExpanded((prev) => !prev)}
