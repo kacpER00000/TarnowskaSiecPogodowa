@@ -20,7 +20,7 @@ const StationMap = () => {
     return (
         <section className="flex-1 p-6">
             <div className="w-full text-center text-black border-b border-gray-200 pb-4 mb-6">
-                <h1 className="text-2xl font-semibold">Mapa wszystkich stacji pogodowych</h1>
+                <h1 data-testid="station-map-default-text" className="text-2xl font-semibold">Mapa wszystkich stacji pogodowych</h1>
             </div>
             <MeshMap stations={stations} onSelectStation={setSelectedStationId}/>
             <StationInfo station={selectedStation}/>

@@ -1,0 +1,138 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import QueryProvider from '@/src/providers/query_provider';
+import { ApiError, usersApi, type UserDTO, type UserListDTO } from '@/src/api';
+import AccountsView from './accounts_view';
+
+const initialUsers: UserDTO[] = [
+    {
+        userId: '1',
+        email: 'admin@example.com',
+        login: 'admin',
+        birthdate: '1998-04-12',
+        role: 'admin',
+    },
+    {
+        userId: '2',
+        email: 'jan@example.com',
+        login: 'janek',
+        birthdate: '2002-09-15',
+        role: 'user',
+    },
+];
+
+const initialUserList: UserListDTO = {
+    users: initialUsers,
+    page: 1,
+    pageCount: 1,
+    last: true,
+};
+
+const emptyUserList: UserListDTO = {
+    users: [],
+    page: 1,
+    pageCount: 1,
+    last: true,
+};
+
+describe('AccountsView test', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.restoreAllMocks();
+    });
+
+    const renderAccountsView = () => {
+        return render(
+            <QueryProvider>
+                <AccountsView />
+            </QueryProvider>
+        );
+    };
+
+    it('should render empty state when there are no accounts', async () => {
+        vi.spyOn(usersApi, 'getUsers').mockResolvedValue(emptyUserList);
+
+        renderAccountsView();
+
+        expect(await screen.findByText('Nie znaleziono kont')).toBeInTheDocument();
+    });
+
+    it('should render accounts list', async () => {
+        vi.spyOn(usersApi, 'getUsers').mockResolvedValue(initialUserList);
+
+        renderAccountsView();
+
+        expect(await screen.findByText('admin')).toBeInTheDocument();
+        expect(screen.getByText('admin@example.com')).toBeInTheDocument();
+        expect(screen.getByText('janek')).toBeInTheDocument();
+        expect(screen.getByText('jan@example.com')).toBeInTheDocument();
+    });
+
+    it('should deactivate user account', async () => {
+        vi.spyOn(usersApi, 'getUsers').mockResolvedValue(initialUserList);
+        const deactivateSpy = vi
+            .spyOn(usersApi, 'changeUserActiveStatus')
+            .mockResolvedValue({ message: 'Konto dezaktywowane', active: false });
+
+        const user = userEvent.setup();
+        renderAccountsView();
+
+        const deactivateButtons = await screen.findAllByRole('button', {
+            name: /dezaktywuj konto/i,
+        });
+        await user.click(deactivateButtons[1]);
+
+        await waitFor(() => {
+            expect(deactivateSpy).toHaveBeenCalledWith('2', { active: false });
+        });
+
+        const deactivatedButton = await screen.findByRole('button', {
+            name: /dezaktywowano/i,
+        });
+        expect(deactivatedButton).toBeDisabled();
+    });
+
+    it('should show error alert when deactivating account fails', async () => {
+        vi.spyOn(usersApi, 'getUsers').mockResolvedValue(initialUserList);
+        vi.spyOn(usersApi, 'changeUserActiveStatus').mockRejectedValue(
+            new ApiError(403, 'Nie można dezaktywować tego konta')
+        );
+
+        const user = userEvent.setup();
+        renderAccountsView();
+
+        const deactivateButtons = await screen.findAllByRole('button', {
+            name: /dezaktywuj konto/i,
+        });
+        await user.click(deactivateButtons[0]);
+
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('Nie można dezaktywować tego konta');
+    });
+
+    it('should filter accounts using search input', async () => {
+        const getUsersSpy = vi
+            .spyOn(usersApi, 'getUsers')
+            .mockResolvedValue(initialUserList);
+
+        const user = userEvent.setup();
+        renderAccountsView();
+
+        await screen.findByText('janek');
+
+        const searchInput = screen.getByPlaceholderText('Szukaj po loginie lub e-mailu');
+        await user.type(searchInput, 'janek');
+
+        await waitFor(() => {
+            expect(getUsersSpy).toHaveBeenCalledWith({
+                page: 1,
+                search: 'janek',
+            });
+        });
+    });
+});

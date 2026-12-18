@@ -141,12 +141,12 @@ const AddStationDialog = ({meshes}: AddStationDialogProps) => {
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger
                 render={
-                    <Button className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0">
+                    <Button data-testid="add-station-dialog-open" className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0">
                         Dodaj stacje
                     </Button>
                 }
             />
-            <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogContent data-testid="add-station-dialog-opened" className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
                 <form onSubmit={handleSubmit} className="flex flex-col gap-5">
                     <DialogHeader>
                         <DialogTitle>Dodaj stacje</DialogTitle>
@@ -244,6 +244,7 @@ const AddStationDialog = ({meshes}: AddStationDialogProps) => {
 
                     <DialogFooter>
                         <Button
+                            data-testid="add-station-button"
                             type="submit"
                             disabled={addStationMutation.isPending}
                             className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
