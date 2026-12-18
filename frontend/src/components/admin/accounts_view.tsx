@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "@base-ui/react";
+import { Button, Input } from "@base-ui/react";
 import { Search } from "lucide-react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import AccountCard from "@/src/components/cards/account_card";
@@ -17,6 +17,9 @@ const AccountsView = () => {
         data,
         isLoading,
         isError,
+        fetchNextPage,
+        hasNextPage,
+        isFetchingNextPage,
     } = useInfiniteQuery({
         queryKey: ["adminUsers", debouncedSearch],
         initialPageParam: 1,
@@ -64,6 +67,17 @@ const AccountsView = () => {
                     ))
                 )}
             </div>
+            {hasNextPage && (
+                <div className="flex justify-center mt-4">
+                    <Button
+                        onClick={() => fetchNextPage()}
+                        disabled={isFetchingNextPage}
+                        className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                        {isFetchingNextPage ? "Ładowanie..." : "Załaduj więcej"}
+                    </Button>
+                </div>
+            )}
         </section>
     );
 };

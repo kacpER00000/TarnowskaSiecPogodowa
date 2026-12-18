@@ -1,12 +1,14 @@
 import type { IStationRepository, UpdateStationDTO } from "../repositories/station/stations.repository.js";
 import type { Station } from "../models/stations.model.js";
-import type { AddStationRequest, JwtPayload, MeshDTO, StationDTO, UserDTO } from "../types/types.js";
+import type { AddStationRequest, JwtPayload, MeshDTO, StationDTO, StationListDTO, UserDTO } from "../types/types.js";
 import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
 import { format } from "date-fns";
 
 export class StationService {
+    private readonly PAGE_SIZE = 10;
+
     constructor(
         private readonly stationRepository: IStationRepository,
         private readonly userRepository: IUserRepository,
@@ -145,10 +147,30 @@ export class StationService {
         );
     }
 
+    private paginateStations(stations: StationDTO[], page: number): StationListDTO {
+        const totalLength = stations.length;
+        const pageCount = Math.ceil(totalLength / this.PAGE_SIZE);
+        const skipCount = (page - 1) * this.PAGE_SIZE;
+
+        const paginatedStations = [...stations].reverse().slice(skipCount, skipCount + this.PAGE_SIZE);
+
+        return {
+            stations: paginatedStations,
+            page,
+            pageCount,
+            last: page >= pageCount,
+        };
+    }
+
     public async getAll(search?: string): Promise<StationDTO[]> {
         const stations = await this.stationRepository.findAll();
         const stationDTOs = await Promise.all(stations.map((station) => this.mapToDTO(station)));
         return this.filterStationsBySearch(stationDTOs, search);
+    }
+
+    public async getAllPaginated(page: number, search?: string): Promise<StationListDTO> {
+        const filteredStations = await this.getAll(search);
+        return this.paginateStations(filteredStations, page);
     }
 
     public async getById(id: string): Promise<StationDTO> {
@@ -163,6 +185,11 @@ export class StationService {
         return this.filterStationsBySearch(stationDTOs, search);
     }
 
+    public async getByOwnerIdPaginated(ownerId: string, page: number, search?: string): Promise<StationListDTO> {
+        const filteredStations = await this.getByOwnerId(ownerId, search);
+        return this.paginateStations(filteredStations, page);
+    }
+
     public async getByMeshId(meshId: string, search?: string): Promise<StationDTO[]> {
         if (this.meshRepository) {
             await this.meshRepository.findById(meshId);
@@ -170,6 +197,11 @@ export class StationService {
         const stations = await this.stationRepository.findByMeshId(meshId);
         const stationDTOs = await Promise.all(stations.map((station) => this.mapToDTO(station)));
         return this.filterStationsBySearch(stationDTOs, search);
+    }
+
+    public async getByMeshIdPaginated(meshId: string, page: number, search?: string): Promise<StationListDTO> {
+        const filteredStations = await this.getByMeshId(meshId, search);
+        return this.paginateStations(filteredStations, page);
     }
 
     public async update(id: string, accessToken: JwtPayload, updateStationData: UpdateStationDTO): Promise<StationDTO> {

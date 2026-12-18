@@ -24,7 +24,15 @@ export class MeshController {
     public getAll = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
-            const meshes = await this.meshService.getAll(search);
+            const ownerId = typeof req.query.ownerId === "string" ? req.query.ownerId : undefined;
+            const hasPage = req.query.page !== undefined;
+            const page = hasPage ? parseInt(req.query.page as string, 10) : undefined;
+            if (hasPage && (page === undefined || isNaN(page) || page <= 0)) {
+                throw new HttpError(400, "Numer strony musi być dodatnią liczbą całkowitą.");
+            }
+            const meshes = hasPage
+                ? await this.meshService.getAllPaginated(page!, search, ownerId)
+                : await this.meshService.getAll(search, ownerId);
             res.status(200).json(meshes);
         } catch (error) {
             next(error);

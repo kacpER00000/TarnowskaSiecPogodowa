@@ -8,6 +8,7 @@ import {
     stationsApi,
     type MeshDTO,
     type StationDTO,
+    type StationListDTO,
 } from '@/src/api';
 import { useMap } from '@/src/hooks/use_map';
 import AdminStationsView from './admin_stations_view';
@@ -62,6 +63,18 @@ const initialStations: StationDTO[] = [
     },
 ];
 
+const makeStationList = (
+    stations: StationDTO[],
+    page = 1,
+    pageCount = 1,
+    last = true
+): StationListDTO => ({
+    stations,
+    page,
+    pageCount,
+    last,
+});
+
 vi.mock('@/src/hooks/use_map', () => ({
     useMap: vi.fn(),
 }));
@@ -86,7 +99,9 @@ describe('AdminStationsView test', () => {
     };
 
     it('should render empty state when there are no stations', async () => {
-        vi.spyOn(stationsApi, 'getStations').mockResolvedValue([]);
+        vi.spyOn(stationsApi, 'getStationsPaginated').mockResolvedValue(
+            makeStationList([])
+        );
 
         renderAdminStationsView();
 
@@ -94,7 +109,9 @@ describe('AdminStationsView test', () => {
     });
 
     it('should render stations list and expand station card', async () => {
-        vi.spyOn(stationsApi, 'getStations').mockResolvedValue(initialStations);
+        vi.spyOn(stationsApi, 'getStationsPaginated').mockResolvedValue(
+            makeStationList(initialStations)
+        );
 
         const user = userEvent.setup();
         renderAdminStationsView();
@@ -109,7 +126,9 @@ describe('AdminStationsView test', () => {
     });
 
     it('should show validation error when updating station with empty name', async () => {
-        vi.spyOn(stationsApi, 'getStations').mockResolvedValue(initialStations);
+        vi.spyOn(stationsApi, 'getStationsPaginated').mockResolvedValue(
+            makeStationList(initialStations)
+        );
         const updateSpy = vi.spyOn(stationsApi, 'updateStation');
 
         const user = userEvent.setup();
@@ -137,9 +156,11 @@ describe('AdminStationsView test', () => {
             mesh: initialMeshes[1],
         };
 
-        vi.spyOn(stationsApi, 'getStations')
-            .mockResolvedValueOnce(initialStations)
-            .mockResolvedValueOnce([updatedStation, initialStations[1]]);
+        vi.spyOn(stationsApi, 'getStationsPaginated')
+            .mockResolvedValueOnce(makeStationList(initialStations))
+            .mockResolvedValueOnce(
+                makeStationList([updatedStation, initialStations[1]])
+            );
         const updateSpy = vi
             .spyOn(stationsApi, 'updateStation')
             .mockResolvedValue(updatedStation);
@@ -180,9 +201,9 @@ describe('AdminStationsView test', () => {
     });
 
     it('should delete active station', async () => {
-        vi.spyOn(stationsApi, 'getStations')
-            .mockResolvedValueOnce(initialStations)
-            .mockResolvedValueOnce([initialStations[1]]);
+        vi.spyOn(stationsApi, 'getStationsPaginated')
+            .mockResolvedValueOnce(makeStationList(initialStations))
+            .mockResolvedValueOnce(makeStationList([initialStations[1]]));
         const deleteSpy = vi
             .spyOn(stationsApi, 'deleteStation')
             .mockResolvedValue(undefined);
@@ -203,7 +224,9 @@ describe('AdminStationsView test', () => {
     });
 
     it('should not show delete button for inactive station', async () => {
-        vi.spyOn(stationsApi, 'getStations').mockResolvedValue(initialStations);
+        vi.spyOn(stationsApi, 'getStationsPaginated').mockResolvedValue(
+            makeStationList(initialStations)
+        );
 
         const user = userEvent.setup();
         renderAdminStationsView();
@@ -216,8 +239,8 @@ describe('AdminStationsView test', () => {
 
     it('should filter stations using search input', async () => {
         const getStationsSpy = vi
-            .spyOn(stationsApi, 'getStations')
-            .mockResolvedValue(initialStations);
+            .spyOn(stationsApi, 'getStationsPaginated')
+            .mockResolvedValue(makeStationList(initialStations));
 
         const user = userEvent.setup();
         renderAdminStationsView();
@@ -231,6 +254,7 @@ describe('AdminStationsView test', () => {
 
         await waitFor(() => {
             expect(getStationsSpy).toHaveBeenCalledWith({
+                page: 1,
                 search: 'Centrum',
             });
         });
@@ -250,9 +274,11 @@ describe('AdminStationsView test', () => {
             updatedAt: '2026-01-01T00:00:00.000Z',
         };
 
-        vi.spyOn(stationsApi, 'getStations')
-            .mockResolvedValueOnce(initialStations)
-            .mockResolvedValueOnce([...initialStations, newStation]);
+        vi.spyOn(stationsApi, 'getStationsPaginated')
+            .mockResolvedValueOnce(makeStationList(initialStations))
+            .mockResolvedValueOnce(
+                makeStationList([...initialStations, newStation])
+            );
         const addStationSpy = vi
             .spyOn(stationsApi, 'createStation')
             .mockResolvedValue(newStation);
@@ -310,5 +336,35 @@ describe('AdminStationsView test', () => {
         });
 
         expect(await screen.findAllByTestId('station-card')).toHaveLength(3);
+    });
+
+    it('should load more stations when clicking Załaduj więcej button', async () => {
+        const secondPageStation: StationDTO = {
+            ...initialStations[0],
+            id: 'station-3',
+            name: 'Stacja Strona 2',
+        };
+        const getStationsSpy = vi
+            .spyOn(stationsApi, 'getStationsPaginated')
+            .mockResolvedValueOnce(makeStationList(initialStations, 1, 2, false))
+            .mockResolvedValueOnce(makeStationList([secondPageStation], 2, 2, true));
+
+        const user = userEvent.setup();
+        renderAdminStationsView();
+
+        expect(await screen.findByText('Stacja Centrum')).toBeInTheDocument();
+        const loadMoreButton = screen.getByRole('button', { name: /załaduj więcej/i });
+        await user.click(loadMoreButton);
+
+        expect(await screen.findByText('Stacja Strona 2')).toBeInTheDocument();
+        expect(getStationsSpy).toHaveBeenCalledWith({
+            page: 2,
+            search: undefined,
+        });
+        await waitFor(() => {
+            expect(
+                screen.queryByRole('button', { name: /załaduj więcej/i })
+            ).not.toBeInTheDocument();
+        });
     });
 });

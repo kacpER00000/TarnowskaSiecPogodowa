@@ -135,4 +135,46 @@ describe('AccountsView test', () => {
             });
         });
     });
+
+    it('should load more accounts when clicking Załaduj więcej button', async () => {
+        const secondPageUser: UserDTO = {
+            userId: '3',
+            email: 'anna@example.com',
+            login: 'anna99',
+            birthdate: '2000-01-01',
+            role: 'user',
+        };
+        const getUsersSpy = vi
+            .spyOn(usersApi, 'getUsers')
+            .mockResolvedValueOnce({
+                users: initialUsers,
+                page: 1,
+                pageCount: 2,
+                last: false,
+            })
+            .mockResolvedValueOnce({
+                users: [secondPageUser],
+                page: 2,
+                pageCount: 2,
+                last: true,
+            });
+
+        const user = userEvent.setup();
+        renderAccountsView();
+
+        expect(await screen.findByText('janek')).toBeInTheDocument();
+        const loadMoreButton = screen.getByRole('button', { name: /załaduj więcej/i });
+        await user.click(loadMoreButton);
+
+        expect(await screen.findByText('anna99')).toBeInTheDocument();
+        expect(getUsersSpy).toHaveBeenCalledWith({
+            page: 2,
+            search: undefined,
+        });
+        await waitFor(() => {
+            expect(
+                screen.queryByRole('button', { name: /załaduj więcej/i })
+            ).not.toBeInTheDocument();
+        });
+    });
 });

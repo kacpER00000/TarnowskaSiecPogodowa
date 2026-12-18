@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "@base-ui/react";
+import { Button, Input } from "@base-ui/react";
 import { Search } from "lucide-react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import MeshCard from "@/src/components/cards/mesh_card";
 import LoadingFallback from "@/src/components/feedback/loading_fallback";
 import AddMeshDialog from "@/src/components/modals/add_mesh_dialog";
@@ -17,15 +17,24 @@ const AccountMeshView = () => {
     const debouncedSearch = useDebounce(searchQuery.trim(), 350);
 
     const {
-        data: allMeshes = [],
-        isLoading,
+        data,
+        isPending,
         isError,
-    } = useQuery({
-        queryKey: ["userMeshes", debouncedSearch],
-        queryFn: () =>
-            meshesApi.getMeshes({
+        fetchNextPage,
+        hasNextPage,
+        isFetchingNextPage,
+    } = useInfiniteQuery({
+        queryKey: ["userMeshes", user?.userId, debouncedSearch],
+        initialPageParam: 1,
+        queryFn: ({ pageParam }) =>
+            meshesApi.getMeshesPaginated({
+                page: pageParam,
+                ownerId: user?.userId,
                 search: debouncedSearch || undefined,
             }),
+        getNextPageParam: (lastPage) =>
+            lastPage.last ? undefined : lastPage.page + 1,
+        enabled: !!user?.userId,
         placeholderData: keepPreviousData,
     });
 
@@ -35,11 +44,9 @@ const AccountMeshView = () => {
         enabled: !!user?.userId,
     });
 
-    const userMeshes = user
-        ? allMeshes.filter((mesh) => mesh.owner?.userId === user.userId)
-        : [];
+    const userMeshes = data?.pages.flatMap((page) => page.meshes) ?? [];
 
-    if (isLoading) return <LoadingFallback message="Ładowanie sieci mesh..." />;
+    if (isPending) return <LoadingFallback message="Ładowanie sieci mesh..." />;
     if (isError) return <p className="p-6">Nie udało się pobrać sieci mesh.</p>;
 
     return (
@@ -76,6 +83,17 @@ const AccountMeshView = () => {
                     ))
                 )}
             </div>
+            {hasNextPage && (
+                <div className="flex justify-center mt-4">
+                    <Button
+                        onClick={() => fetchNextPage()}
+                        disabled={isFetchingNextPage}
+                        className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                        {isFetchingNextPage ? "Ładowanie..." : "Załaduj więcej"}
+                    </Button>
+                </div>
+            )}
         </section>
     );
 };

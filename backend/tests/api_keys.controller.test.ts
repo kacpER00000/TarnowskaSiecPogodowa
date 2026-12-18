@@ -57,14 +57,30 @@ describe("ApiKeyController (/api/api-keys)", () => {
         assert.equal(res.status, 403);
     });
 
-    it("GET /api/api-keys - admin can fetch list of all API keys (200 OK)", async () => {
-        const res = await fetch(`${ctx.baseUrl}/api/api-keys`, {
+    it("GET /api/api-keys - admin can fetch paginated list of all API keys (200 OK)", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/api-keys?page=1`, {
             headers: { Cookie: ctx.adminCookie },
         });
 
         assert.equal(res.status, 200);
-        const body = (await res.json()) as { id: string }[];
-        assert.ok(body.some((k) => k.id === apiKeyId));
+        const body = (await res.json()) as {
+            apiKeys: { id: string }[];
+            page: number;
+            pageCount: number;
+            last: boolean;
+        };
+        assert.equal(body.page, 1);
+        assert.ok(Array.isArray(body.apiKeys));
+        assert.ok(body.apiKeys.some((k) => k.id === apiKeyId));
+        assert.equal(body.last, true);
+    });
+
+    it("GET /api/api-keys - returns 400 on invalid page parameter", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/api-keys?page=0`, {
+            headers: { Cookie: ctx.adminCookie },
+        });
+
+        assert.equal(res.status, 400);
     });
 
     it("GET /api/api-keys/:id - owner can fetch their own key (200 OK), another user receives 403", async () => {
@@ -79,15 +95,30 @@ describe("ApiKeyController (/api/api-keys)", () => {
         assert.equal(otherRes.status, 403);
     });
 
-    it("GET /api/api-keys/my - regular user can fetch their own API keys (200 OK)", async () => {
-        const res = await fetch(`${ctx.baseUrl}/api/api-keys/my`, {
+    it("GET /api/api-keys/my - regular user can fetch paginated list of their own API keys (200 OK)", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/api-keys/my?page=1`, {
             headers: { Cookie: ctx.userCookie },
         });
 
         assert.equal(res.status, 200);
-        const body = (await res.json()) as { id: string; userId: string }[];
-        assert.ok(Array.isArray(body));
-        assert.ok(body.some((k) => k.id === apiKeyId && k.userId === ctx.regularUser.id));
+        const body = (await res.json()) as {
+            apiKeys: { id: string; userId: string }[];
+            page: number;
+            pageCount: number;
+            last: boolean;
+        };
+        assert.equal(body.page, 1);
+        assert.ok(Array.isArray(body.apiKeys));
+        assert.ok(body.apiKeys.some((k) => k.id === apiKeyId && k.userId === ctx.regularUser.id));
+        assert.equal(body.last, true);
+    });
+
+    it("GET /api/api-keys/my - returns 400 on invalid page parameter", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/api-keys/my?page=-1`, {
+            headers: { Cookie: ctx.userCookie },
+        });
+
+        assert.equal(res.status, 400);
     });
 
     it("PUT /api/api-keys/:id/assign - even admin cannot assign someone else's key to another user's station (403 Forbidden)", async () => {

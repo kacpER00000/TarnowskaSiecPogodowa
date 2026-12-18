@@ -2,11 +2,13 @@ import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
 import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
-import type { CreateMeshRequest, JwtPayload, MeshDTO, UpdateMeshRequest, UserDTO } from "../types/types.js";
+import type { CreateMeshRequest, JwtPayload, MeshDTO, MeshListDTO, UpdateMeshRequest, UserDTO } from "../types/types.js";
 import type { Mesh } from "../models/mesh.model.js";
 import { format } from "date-fns";
 
 export class MeshService {
+    private readonly PAGE_SIZE = 10;
+
     constructor(
         private readonly meshRepository: IMeshRepository,
         private readonly userRepository: IUserRepository,
@@ -58,19 +60,36 @@ export class MeshService {
         return await this.mapToDTO(newMesh);
     }
 
-    public async getAll(search?: string): Promise<MeshDTO[]> {
+    public async getAll(search?: string, ownerId?: string): Promise<MeshDTO[]> {
         const meshes = await this.meshRepository.findAll();
         const meshDTOs = await Promise.all(meshes.map((mesh) => this.mapToDTO(mesh)));
+        const ownerFiltered = ownerId ? meshDTOs.filter((mesh) => mesh.owner?.userId === ownerId) : meshDTOs;
         const normalizedSearch = search?.trim().toLowerCase();
         if (!normalizedSearch) {
-            return meshDTOs;
+            return ownerFiltered;
         }
-        return meshDTOs.filter(
+        return ownerFiltered.filter(
             (mesh) =>
                 mesh.name.toLowerCase().includes(normalizedSearch) ||
                 mesh.description.toLowerCase().includes(normalizedSearch) ||
                 (mesh.owner?.login.toLowerCase().includes(normalizedSearch) ?? false)
         );
+    }
+
+    public async getAllPaginated(page: number, search?: string, ownerId?: string): Promise<MeshListDTO> {
+        const filteredMeshes = await this.getAll(search, ownerId);
+        const totalLength = filteredMeshes.length;
+        const pageCount = Math.ceil(totalLength / this.PAGE_SIZE);
+        const skipCount = (page - 1) * this.PAGE_SIZE;
+
+        const paginatedMeshes = [...filteredMeshes].reverse().slice(skipCount, skipCount + this.PAGE_SIZE);
+
+        return {
+            meshes: paginatedMeshes,
+            page,
+            pageCount,
+            last: page >= pageCount,
+        };
     }
 
     public async getById(id: string): Promise<MeshDTO> {

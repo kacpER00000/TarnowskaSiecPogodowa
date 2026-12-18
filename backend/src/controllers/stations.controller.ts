@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import type { StationService } from "../services/stations.service.js";
 import type { UpdateStationDTO } from "../repositories/station/stations.repository.js";
 import { AddStationSchema, UpdateStationSchema } from "../types/types.js";
+import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
 
 export class StationController {
@@ -28,17 +29,28 @@ export class StationController {
                 search?: string;
             };
             const trimmedSearch = typeof search === "string" ? search.trim() : undefined;
+            const hasPage = req.query.page !== undefined;
+            const page = hasPage ? parseInt(req.query.page as string, 10) : undefined;
+            if (hasPage && (page === undefined || isNaN(page) || page <= 0)) {
+                throw new HttpError(400, "Numer strony musi być dodatnią liczbą całkowitą.");
+            }
             if (ownerId) {
-                const stations = await this.stationService.getByOwnerId(ownerId, trimmedSearch);
+                const stations = hasPage
+                    ? await this.stationService.getByOwnerIdPaginated(ownerId, page!, trimmedSearch)
+                    : await this.stationService.getByOwnerId(ownerId, trimmedSearch);
                 res.status(200).json(stations);
                 return;
             }
             if (meshId) {
-                const stations = await this.stationService.getByMeshId(meshId, trimmedSearch);
+                const stations = hasPage
+                    ? await this.stationService.getByMeshIdPaginated(meshId, page!, trimmedSearch)
+                    : await this.stationService.getByMeshId(meshId, trimmedSearch);
                 res.status(200).json(stations);
                 return;
             }
-            const stations = await this.stationService.getAll(trimmedSearch);
+            const stations = hasPage
+                ? await this.stationService.getAllPaginated(page!, trimmedSearch)
+                : await this.stationService.getAll(trimmedSearch);
             res.status(200).json(stations);
         } catch (error) {
             next(error);

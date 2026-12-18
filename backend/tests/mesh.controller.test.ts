@@ -109,6 +109,51 @@ describe("MeshController (/api/meshes)", () => {
         assert.equal(body[0]?.id, createdMeshId);
     });
 
+    it("GET /api/meshes?page=1&ownerId=... - returns paginated meshes filtered by ownerId (200 OK)", async () => {
+        const res = await fetch(
+            `${ctx.baseUrl}/api/meshes?page=1&ownerId=${encodeURIComponent(ctx.regularUser.id)}`,
+            {
+                headers: { Cookie: ctx.userCookie },
+            }
+        );
+
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as {
+            meshes: { id: string }[];
+            page: number;
+            pageCount: number;
+            last: boolean;
+        };
+        assert.equal(body.page, 1);
+        assert.equal(body.pageCount, 1);
+        assert.equal(body.last, true);
+        assert.ok(body.meshes.some((m) => m.id === createdMeshId));
+
+        const otherRes = await fetch(
+            `${ctx.baseUrl}/api/meshes?page=1&ownerId=${encodeURIComponent(ctx.otherUser.id)}`,
+            {
+                headers: { Cookie: ctx.otherUserCookie },
+            }
+        );
+        assert.equal(otherRes.status, 200);
+        const otherBody = (await otherRes.json()) as {
+            meshes: { id: string }[];
+            page: number;
+            pageCount: number;
+            last: boolean;
+        };
+        assert.equal(otherBody.meshes.length, 0);
+        assert.equal(otherBody.last, true);
+    });
+
+    it("GET /api/meshes?page=0 - returns 400 on invalid page parameter", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/meshes?page=0`, {
+            headers: { Cookie: ctx.userCookie },
+        });
+
+        assert.equal(res.status, 400);
+    });
+
     it("DELETE /api/meshes/:id/stations - owner can detach selected stations from mesh (204 No Content)", async () => {
         const stationRes = await fetch(`${ctx.baseUrl}/api/stations`, {
             method: "POST",

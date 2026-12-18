@@ -1,8 +1,10 @@
 import { apiRequest, type ApiRequestOptions } from "./client";
 import type {
     CreateMeshRequest,
+    GetMeshesPaginatedParams,
     GetMeshesParams,
     MeshDTO,
+    MeshListDTO,
     UpdateMeshRequest,
 } from "./types/meshes";
 
@@ -15,6 +17,9 @@ export function getMeshes(
     options?: RequestOptions
 ): Promise<MeshDTO[]> {
     const query = new URLSearchParams();
+    if (params?.ownerId !== undefined) {
+        query.set("ownerId", params.ownerId);
+    }
     if (params?.search) {
         query.set("search", params.search);
     }
@@ -24,6 +29,25 @@ export function getMeshes(
         : MESHES_BASE_PATH;
 
     return apiRequest<MeshDTO[]>(path, {
+        ...options,
+        method: "GET",
+    });
+}
+
+export function getMeshesPaginated(
+    params?: GetMeshesPaginatedParams,
+    options?: RequestOptions
+): Promise<MeshListDTO> {
+    const query = new URLSearchParams();
+    query.set("page", String(params?.page ?? 1));
+    if (params?.ownerId !== undefined) {
+        query.set("ownerId", params.ownerId);
+    }
+    if (params?.search) {
+        query.set("search", params.search);
+    }
+
+    return apiRequest<MeshListDTO>(`${MESHES_BASE_PATH}?${query.toString()}`, {
         ...options,
         method: "GET",
     });
@@ -93,6 +117,7 @@ export function deleteStationsFromMesh(
 
 export const meshesApi = {
     getMeshes,
+    getMeshesPaginated,
     getMeshById,
     createMesh,
     updateMesh,

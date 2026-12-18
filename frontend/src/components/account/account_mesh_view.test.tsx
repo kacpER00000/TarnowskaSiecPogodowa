@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import QueryProvider from '@/src/providers/query_provider';
-import { meshesApi, stationsApi, usersApi } from '@/src/api';
+import { meshesApi, stationsApi, usersApi, type MeshDTO, type MeshListDTO } from '@/src/api';
 import { SessionProvider } from '@/src/providers/session_provider';
 import AccountMeshView from './account_mesh_view';
 
@@ -15,32 +15,26 @@ const userDTO = {
 };
 
 
-const initialMeshes = [
-    {
-        id: "1",
-        name: "Tarnow Centrum",
-        description: "Weather stations located in the city center",
-        owner: {
-            userId: "1",
-            email: "admin@example.com",
-            login: "admin",
-            birthdate: "1998-04-12",
-            role: "admin",
-        },
-    },
+const userOwnedMeshes: MeshDTO[] = [
     {
         id: "2",
         name: "Tarnow Moscice",
         description: "Sensors monitoring air quality and temperature in Moscice",
         owner: userDTO,
     },
-    {
-        id: "3",
-        name: "Public Test Mesh",
-        description: "Unassigned mesh for testing purposes",
-        owner: null,
-    },
 ];
+
+const makeMeshList = (
+    meshes: MeshDTO[],
+    page = 1,
+    pageCount = 1,
+    last = true
+): MeshListDTO => ({
+    meshes,
+    page,
+    pageCount,
+    last,
+});
 
 vi.mock('next/navigation', () => ({
     useRouter: () => ({
@@ -73,13 +67,17 @@ describe("Account mesh view test", () => {
     }
 
     it('should have one MeshCard', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(userOwnedMeshes)
+        );
         renderAccountMeshView();
         expect(await screen.findAllByTestId("mesh-card")).toHaveLength(1);
     })
 
     it('should expand MeshCard', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(userOwnedMeshes)
+        );
         const user = userEvent.setup();
         renderAccountMeshView();
         await user.click(await screen.findByText("Tarnow Moscice"));
@@ -95,7 +93,9 @@ describe("Account mesh view test", () => {
             description: editedDescription,
             owner: userDTO,
         }
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValueOnce(initialMeshes).mockResolvedValueOnce([...(initialMeshes.filter(m => m.id !== "2")), editedMesh]);
+        vi.spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValueOnce(makeMeshList(userOwnedMeshes))
+            .mockResolvedValueOnce(makeMeshList([editedMesh]));
         const updateMesh = vi.spyOn(meshesApi, 'updateMesh').mockResolvedValue(editedMesh);
         const user = userEvent.setup();
         renderAccountMeshView();
@@ -124,7 +124,9 @@ describe("Account mesh view test", () => {
     })
 
     it('should delete Mesh', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValueOnce(initialMeshes).mockResolvedValueOnce([...(initialMeshes.filter(m => m.id !== "2"))]);
+        vi.spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValueOnce(makeMeshList(userOwnedMeshes))
+            .mockResolvedValueOnce(makeMeshList([]));
         const deleteMesh = vi.spyOn(meshesApi, 'deleteMesh').mockResolvedValue(undefined);
         const user = userEvent.setup();
         renderAccountMeshView();
@@ -144,7 +146,9 @@ describe("Account mesh view test", () => {
     })
 
     it('should delete station from mesh', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(userOwnedMeshes)
+        );
         vi.spyOn(stationsApi, 'getStations').mockResolvedValueOnce([
             {
                 id: "1",
@@ -253,7 +257,9 @@ describe("Account mesh view test", () => {
     })
 
     it('should open add mesh dialog', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(userOwnedMeshes)
+        );
         
         const user = userEvent.setup();
 
@@ -267,7 +273,9 @@ describe("Account mesh view test", () => {
     })
 
     it('should show validation error in add mesh dialog', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(userOwnedMeshes)
+        );
 
         const user = userEvent.setup();
 
@@ -294,7 +302,9 @@ describe("Account mesh view test", () => {
             owner: userDTO
         };
         const createMeshSpy = vi.spyOn(meshesApi, 'createMesh').mockResolvedValue(newMesh);
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValueOnce(initialMeshes).mockResolvedValueOnce([...initialMeshes, newMesh]);
+        vi.spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValueOnce(makeMeshList(userOwnedMeshes))
+            .mockResolvedValueOnce(makeMeshList([...userOwnedMeshes, newMesh]));
 
         const user = userEvent.setup();
 
@@ -327,7 +337,9 @@ describe("Account mesh view test", () => {
     })
 
     it("should filter meshes using search input", async () => {
-        const getMeshes = vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        const getMeshes = vi
+            .spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValue(makeMeshList(userOwnedMeshes));
 
         const user = userEvent.setup();
 
@@ -338,9 +350,43 @@ describe("Account mesh view test", () => {
 
         await waitFor(() => {
             expect(getMeshes).toHaveBeenCalledWith({
+                page: 1,
+                ownerId: userDTO.userId,
                 search: "Tarnow - Moscice"
             })
         })
 
+    })
+
+    it("should load more meshes when clicking Załaduj więcej button", async () => {
+        const secondPageMesh: MeshDTO = {
+            id: "5",
+            name: "Tarnow Krzyz",
+            description: "Sensors in Krzyz",
+            owner: userDTO,
+        };
+        const getMeshesSpy = vi
+            .spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValueOnce(makeMeshList(userOwnedMeshes, 1, 2, false))
+            .mockResolvedValueOnce(makeMeshList([secondPageMesh], 2, 2, true));
+
+        const user = userEvent.setup();
+        renderAccountMeshView();
+
+        expect(await screen.findByText("Tarnow Moscice")).toBeInTheDocument();
+        const loadMoreButton = screen.getByRole('button', { name: /załaduj więcej/i });
+        await user.click(loadMoreButton);
+
+        expect(await screen.findByText("Tarnow Krzyz")).toBeInTheDocument();
+        expect(getMeshesSpy).toHaveBeenCalledWith({
+            page: 2,
+            ownerId: userDTO.userId,
+            search: undefined,
+        });
+        await waitFor(() => {
+            expect(
+                screen.queryByRole('button', { name: /załaduj więcej/i })
+            ).not.toBeInTheDocument();
+        });
     })
 })

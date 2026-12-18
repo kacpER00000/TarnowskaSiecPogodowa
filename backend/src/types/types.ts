@@ -64,6 +64,13 @@ export interface MeshDTO {
     owner: UserDTO | null;
 }
 
+export interface MeshListDTO {
+    meshes: MeshDTO[];
+    page: number;
+    pageCount: number;
+    last: boolean;
+}
+
 export interface ApiKeyDTO {
     id: string;
     apiKey?: string;
@@ -73,6 +80,13 @@ export interface ApiKeyDTO {
     expiresAt: Date;
     revokedAt: Date | null;
     lastUsedAt: Date;
+}
+
+export interface ApiKeyListDTO {
+    apiKeys: ApiKeyDTO[];
+    page: number;
+    pageCount: number;
+    last: boolean;
 }
 
 export interface FirstApiKey extends ApiKey {
@@ -112,6 +126,13 @@ export interface StationDTO {
     mesh: MeshDTO | null;
     createdAt: Date;
     updatedAt: Date;
+}
+
+export interface StationListDTO {
+    stations: StationDTO[];
+    page: number;
+    pageCount: number;
+    last: boolean;
 }
 
 export const AddReadingSchema = z.object({

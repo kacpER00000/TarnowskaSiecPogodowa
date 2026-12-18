@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "@base-ui/react";
+import { Button, Input } from "@base-ui/react";
 import { Search } from "lucide-react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import MeshCard from "@/src/components/cards/mesh_card";
 import LoadingFallback from "@/src/components/feedback/loading_fallback";
 import AddMeshDialog from "@/src/components/modals/add_mesh_dialog";
@@ -15,17 +15,26 @@ const AdminMeshView = () => {
     const debouncedSearch = useDebounce(searchQuery.trim(), 350);
 
     const {
-        data: meshes = [],
+        data,
         isLoading,
         isError,
-    } = useQuery({
+        fetchNextPage,
+        hasNextPage,
+        isFetchingNextPage,
+    } = useInfiniteQuery({
         queryKey: ["adminMeshes", debouncedSearch],
-        queryFn: () =>
-            meshesApi.getMeshes({
+        initialPageParam: 1,
+        queryFn: ({ pageParam }) =>
+            meshesApi.getMeshesPaginated({
+                page: pageParam,
                 search: debouncedSearch || undefined,
             }),
+        getNextPageParam: (lastPage) =>
+            lastPage.last ? undefined : lastPage.page + 1,
         placeholderData: keepPreviousData,
     });
+
+    const meshes = data?.pages.flatMap((page) => page.meshes) ?? [];
 
     const { data: stations = [] } = useQuery({
         queryKey: ["adminStations"],
@@ -69,6 +78,17 @@ const AdminMeshView = () => {
                     ))
                 )}
             </div>
+            {hasNextPage && (
+                <div className="flex justify-center mt-4">
+                    <Button
+                        onClick={() => fetchNextPage()}
+                        disabled={isFetchingNextPage}
+                        className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                        {isFetchingNextPage ? "Ładowanie..." : "Załaduj więcej"}
+                    </Button>
+                </div>
+            )}
         </section>
     );
 };

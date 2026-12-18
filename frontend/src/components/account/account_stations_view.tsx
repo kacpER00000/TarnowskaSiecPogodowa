@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "@base-ui/react";
+import { Button, Input } from "@base-ui/react";
 import { Search } from "lucide-react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import StationCard from "@/src/components/cards/station_card";
 import LoadingFallback from "@/src/components/feedback/loading_fallback";
 import AddStationDialog from "@/src/components/modals/add_station_dialog";
@@ -17,19 +17,28 @@ const AccountStationsView = () => {
     const debouncedSearch = useDebounce(searchQuery.trim(), 350);
 
     const {
-        data: stations = [],
+        data,
         isLoading: isStationsLoading,
         isError,
-    } = useQuery({
+        fetchNextPage,
+        hasNextPage,
+        isFetchingNextPage,
+    } = useInfiniteQuery({
         queryKey: ["userStations", user?.userId, debouncedSearch],
-        queryFn: () =>
-            stationsApi.getStations({
+        initialPageParam: 1,
+        queryFn: ({ pageParam }) =>
+            stationsApi.getStationsPaginated({
+                page: pageParam,
                 ownerId: user?.userId,
                 search: debouncedSearch || undefined,
             }),
+        getNextPageParam: (lastPage) =>
+            lastPage.last ? undefined : lastPage.page + 1,
         enabled: !!user?.userId,
         placeholderData: keepPreviousData,
     });
+
+    const stations = data?.pages.flatMap((page) => page.stations) ?? [];
 
     const { data: meshes = [], isLoading: isMeshesLoading } = useQuery({
         queryKey: ["meshes"],
@@ -74,6 +83,17 @@ const AccountStationsView = () => {
                     ))
                 )}
             </div>
+            {hasNextPage && (
+                <div className="flex justify-center mt-4">
+                    <Button
+                        onClick={() => fetchNextPage()}
+                        disabled={isFetchingNextPage}
+                        className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                        {isFetchingNextPage ? "Ładowanie..." : "Załaduj więcej"}
+                    </Button>
+                </div>
+            )}
         </section>
     );
 };

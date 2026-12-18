@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { Button } from "@base-ui/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    keepPreviousData,
+    useInfiniteQuery,
+    useMutation,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
 import ApiKeyCard from "@/src/components/cards/api_key_card";
 import LoadingFallback from "@/src/components/feedback/loading_fallback";
 import { ApiError, apiKeysApi, stationsApi } from "@/src/api";
@@ -12,13 +18,25 @@ const ApiKeysView = () => {
     const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
 
     const {
-        data: apiKeys = [],
+        data,
         isLoading,
         isError,
-    } = useQuery({
+        fetchNextPage,
+        hasNextPage,
+        isFetchingNextPage,
+    } = useInfiniteQuery({
         queryKey: ["adminApiKeys"],
-        queryFn: () => apiKeysApi.getApiKeys(),
+        initialPageParam: 1,
+        queryFn: ({ pageParam }) =>
+            apiKeysApi.getApiKeys({
+                page: pageParam,
+            }),
+        getNextPageParam: (lastPage) =>
+            lastPage.last ? undefined : lastPage.page + 1,
+        placeholderData: keepPreviousData,
     });
+
+    const apiKeys = data?.pages.flatMap((page) => page.apiKeys) ?? [];
 
     const { data: stations = [] } = useQuery({
         queryKey: ["adminStations"],
@@ -92,6 +110,17 @@ const ApiKeysView = () => {
                     ))
                 }
             </div>
+            {hasNextPage && (
+                <div className="flex justify-center mt-4">
+                    <Button
+                        onClick={() => fetchNextPage()}
+                        disabled={isFetchingNextPage}
+                        className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                        {isFetchingNextPage ? "Ładowanie..." : "Załaduj więcej"}
+                    </Button>
+                </div>
+            )}
         </section>
     );
 };

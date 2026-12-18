@@ -86,6 +86,36 @@ describe("StationController (/api/stations)", () => {
         assert.equal(body[0]?.id, stationId);
     });
 
+    it("GET /api/stations?page=1 - returns paginated list of stations (200 OK)", async () => {
+        const res = await fetch(
+            `${ctx.baseUrl}/api/stations?page=1&ownerId=${encodeURIComponent(ctx.regularUser.id)}`,
+            {
+                headers: { Cookie: ctx.userCookie },
+            }
+        );
+
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as {
+            stations: { id: string }[];
+            page: number;
+            pageCount: number;
+            last: boolean;
+        };
+        assert.equal(body.page, 1);
+        assert.equal(body.pageCount, 1);
+        assert.equal(body.last, true);
+        assert.equal(body.stations.length, 1);
+        assert.equal(body.stations[0]?.id, stationId);
+    });
+
+    it("GET /api/stations?page=0 - returns 400 on invalid page parameter", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/stations?page=0`, {
+            headers: { Cookie: ctx.userCookie },
+        });
+
+        assert.equal(res.status, 400);
+    });
+
     it("GET /api/stations/:id - any authenticated user can fetch station details (200 OK)", async () => {
         const res = await fetch(`${ctx.baseUrl}/api/stations/${stationId}`, {
             headers: { Cookie: ctx.otherUserCookie },

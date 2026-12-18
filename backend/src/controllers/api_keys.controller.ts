@@ -27,18 +27,23 @@ export class ApiKeyController {
                 throw new HttpError(403, "Brak uprawnień do wyświetlenia tego zasobu.");
             }
 
+            const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
+            if (isNaN(page) || page <= 0) {
+                throw new HttpError(400, "Numer strony musi być dodatnią liczbą całkowitą.");
+            }
+
             const { userId, stationId } = req.query as { userId?: string; stationId?: string };
             if (userId) {
-                const keys = await this.apiKeyService.getByUserId(userId, accessToken);
+                const keys = await this.apiKeyService.getByUserIdPaginated(userId, page, accessToken);
                 res.status(200).json(keys);
                 return;
             }
             if (stationId) {
-                const keys = await this.apiKeyService.getByStationId(stationId, accessToken);
+                const keys = await this.apiKeyService.getByStationIdPaginated(stationId, page, accessToken);
                 res.status(200).json(keys);
                 return;
             }
-            const keys = await this.apiKeyService.getAll(accessToken);
+            const keys = await this.apiKeyService.getAllPaginated(page, accessToken);
             res.status(200).json(keys);
         } catch (error) {
             next(error);
@@ -48,7 +53,11 @@ export class ApiKeyController {
     public getUserApiKeys = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const accessToken = req.accessToken!;
-            const keys = await this.apiKeyService.getByUserId(accessToken.userId, accessToken);
+            const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
+            if (isNaN(page) || page <= 0) {
+                throw new HttpError(400, "Numer strony musi być dodatnią liczbą całkowitą.");
+            }
+            const keys = await this.apiKeyService.getByUserIdPaginated(accessToken.userId, page, accessToken);
             res.status(200).json(keys);
         } catch (error) {
             next(error);

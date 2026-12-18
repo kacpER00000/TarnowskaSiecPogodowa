@@ -1,10 +1,12 @@
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
 import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
-import type { ApiKeyDTO, JwtPayload } from "../types/types.js";
+import type { ApiKeyDTO, ApiKeyListDTO, JwtPayload } from "../types/types.js";
 import type { ApiKey } from "../models/api_keys.model.js";
 
 export class ApiKeyService {
+    private readonly PAGE_SIZE = 10;
+
     constructor(
         private readonly apiKeyRepository: IApiKeyRepository,
         private readonly userRepository: IUserRepository,
@@ -33,12 +35,32 @@ export class ApiKeyService {
         return this.mapToDTO(newApiKey, newApiKey.apiKey);
     }
 
+    private paginateApiKeys(apiKeys: ApiKeyDTO[], page: number): ApiKeyListDTO {
+        const totalLength = apiKeys.length;
+        const pageCount = Math.ceil(totalLength / this.PAGE_SIZE);
+        const skipCount = (page - 1) * this.PAGE_SIZE;
+
+        const paginatedApiKeys = [...apiKeys].reverse().slice(skipCount, skipCount + this.PAGE_SIZE);
+
+        return {
+            apiKeys: paginatedApiKeys,
+            page,
+            pageCount,
+            last: page >= pageCount,
+        };
+    }
+
     public async getAll(accessToken?: JwtPayload): Promise<ApiKeyDTO[]> {
         if (accessToken && accessToken.role !== "admin") {
             throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
         }
         const apiKeys = await this.apiKeyRepository.findAll();
         return apiKeys.map((apiKey) => this.mapToDTO(apiKey));
+    }
+
+    public async getAllPaginated(page: number, accessToken?: JwtPayload): Promise<ApiKeyListDTO> {
+        const apiKeys = await this.getAll(accessToken);
+        return this.paginateApiKeys(apiKeys, page);
     }
 
     public async getById(id: string, accessToken: JwtPayload): Promise<ApiKeyDTO> {
@@ -66,6 +88,15 @@ export class ApiKeyService {
         return apiKeys.map((apiKey) => this.mapToDTO(apiKey));
     }
 
+    public async getByStationIdPaginated(
+        stationId: string,
+        page: number,
+        accessToken: JwtPayload
+    ): Promise<ApiKeyListDTO> {
+        const apiKeys = await this.getByStationId(stationId, accessToken);
+        return this.paginateApiKeys(apiKeys, page);
+    }
+
     public async getByUserId(userId: string, accessToken: JwtPayload): Promise<ApiKeyDTO[]> {
         if (accessToken.role !== "admin" && userId !== accessToken.userId) {
             throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
@@ -73,6 +104,15 @@ export class ApiKeyService {
         await this.userRepository.findById(userId);
         const apiKeys = await this.apiKeyRepository.findByUserId(userId);
         return apiKeys.map((apiKey) => this.mapToDTO(apiKey));
+    }
+
+    public async getByUserIdPaginated(
+        userId: string,
+        page: number,
+        accessToken: JwtPayload
+    ): Promise<ApiKeyListDTO> {
+        const apiKeys = await this.getByUserId(userId, accessToken);
+        return this.paginateApiKeys(apiKeys, page);
     }
 
     public async assign(ownerId: string, id: string, stationId: string): Promise<ApiKeyDTO> {
