@@ -2,7 +2,7 @@ import { isValidObjectId, Types } from "mongoose";
 import { sub } from "date-fns";
 import type { IReadingRepository } from "./readings.repository.js";
 import type { Reading } from "../../models/readings.model.js";
-import {type AddReadingRequest, type ChartDataPointDTO, MetricType} from "../../types/types.js";
+import { type AddReadingRequest, type ChartDataPointDTO, MetricType } from "../../types/types.js";
 import { ReadingModel, type IReadingDocument } from "../../schemas/readings.schema.js";
 
 type LeanReading = IReadingDocument & { _id: Types.ObjectId };
@@ -42,9 +42,7 @@ export class MongooseReadingRepository implements IReadingRepository {
     }
 
     public async findAll(): Promise<Reading[]> {
-        const readings = await ReadingModel.find()
-            .sort({ createdAt: -1 })
-            .lean<LeanReading[]>();
+        const readings = await ReadingModel.find().sort({ createdAt: -1 }).lean<LeanReading[]>();
         return readings.map((r) => this.mapToModel(r));
     }
 
@@ -94,24 +92,24 @@ export class MongooseReadingRepository implements IReadingRepository {
         stationId: string,
         metric: MetricType,
         startDate: Date,
-        end?: Date
+        endDate?: Date
     ): Promise<ChartDataPointDTO[]> {
         if (!isValidObjectId(stationId)) {
             return [];
         }
-        const endDate = end ?? new Date();
+        const effectiveEndDate = endDate ?? new Date();
 
         const readings = await ReadingModel.find({
             stationId: new Types.ObjectId(stationId),
-            createdAt: { $gt: startDate, $lte: endDate },
+            createdAt: { $gt: startDate, $lte: effectiveEndDate },
         })
             .select({ createdAt: 1, [metric]: 1 })
             .sort({ createdAt: -1 })
             .lean<LeanReading[]>();
 
-        return readings.map((r) => ({
-            createdAt: r.createdAt,
-            value: r[metric]
+        return readings.map((reading) => ({
+            createdAt: reading.createdAt,
+            value: reading[metric],
         }));
     }
 }

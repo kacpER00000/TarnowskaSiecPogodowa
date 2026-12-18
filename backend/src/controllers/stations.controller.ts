@@ -1,6 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import type { StationService } from "../services/stations.service.js";
-import type { UpdateStationRequest } from "../repositories/station/stations.repository.js";
+import type { UpdateStationDTO } from "../repositories/station/stations.repository.js";
 import { AddStationSchema, UpdateStationSchema } from "../types/types.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
 
@@ -57,7 +57,7 @@ export class StationController {
 
     public create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const ownerId = req.access_token!.userId;
+            const ownerId = req.accessToken!.userId;
             const parsed = AddStationSchema.parse({ body: req.body });
             const created = await this.stationService.create(ownerId, parsed.body);
             res.status(201).json(created);
@@ -70,14 +70,14 @@ export class StationController {
         try {
             const id = req.params.id as string;
             const parsed = UpdateStationSchema.parse({ body: req.body });
-            const updateData: UpdateStationRequest = {
+            const updateData: UpdateStationDTO = {
                 ...(parsed.body.name !== undefined && { name: parsed.body.name }),
                 ...(parsed.body.lat !== undefined && { lat: parsed.body.lat }),
                 ...(parsed.body.lng !== undefined && { lng: parsed.body.lng }),
                 ...(parsed.body.elevation !== undefined && { elevation: parsed.body.elevation }),
                 ...(parsed.body.meshId !== undefined && { meshId: parsed.body.meshId }),
             };
-            const updated = await this.stationService.update(id, req.access_token!, updateData);
+            const updated = await this.stationService.update(id, req.accessToken!, updateData);
             res.status(200).json(updated);
         } catch (error) {
             next(error);
@@ -87,7 +87,7 @@ export class StationController {
     public delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
-            await this.stationService.delete(id, req.access_token!);
+            await this.stationService.delete(id, req.accessToken!);
             res.status(204).send();
         } catch (error) {
             next(error);

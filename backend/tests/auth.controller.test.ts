@@ -93,6 +93,19 @@ describe("AuthController (/api/auth)", () => {
         assert.equal(res.status, 401);
     });
 
+    it("POST /api/auth/login - returns 401 for non-existent user", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                login: "nonexistent_user",
+                password: "AnyPassword123!",
+            }),
+        });
+
+        assert.equal(res.status, 401);
+    });
+
     it("DELETE /api/auth/logout - logs out authenticated user (200 OK)", async () => {
         const res = await fetch(`${ctx.baseUrl}/api/auth/logout`, {
             method: "DELETE",

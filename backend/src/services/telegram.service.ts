@@ -1,16 +1,12 @@
 import type {
-    ITelegramRepository, UpdateTelegramSubscriptionDTO,
+    ITelegramRepository,
+    UpdateTelegramSubscriptionDTO,
 } from "../repositories/telegram/telegram.repository.js";
 import type { TelegramSubscription } from "../models/telegram_subscriptions.model.js";
-import type {
-    SubscribeTelegramRequest,
-    TelegramSubscriptionDTO,
-} from "../types/types.js";
+import type { SubscribeTelegramRequest, TelegramSubscriptionDTO } from "../types/types.js";
 
 export class TelegramService {
-    constructor(
-        private readonly telegramRepository: ITelegramRepository,
-    ) {}
+    constructor(private readonly telegramRepository: ITelegramRepository) {}
 
     private mapToDTO(subscription: TelegramSubscription): TelegramSubscriptionDTO {
         return {
@@ -24,52 +20,27 @@ export class TelegramService {
     }
 
     public async subscribe(subscribeData: SubscribeTelegramRequest): Promise<TelegramSubscriptionDTO> {
-        try {
-            if (subscribeData.intervalMinutes <= 0) {
-                throw new Error("Interwał w minutach musi być większy niż 0.");
-            }
-            const subscription = await this.telegramRepository.create(subscribeData);
-            return this.mapToDTO(subscription);
-        } catch (error) {
-            throw error;
+        if (subscribeData.intervalMinutes <= 0) {
+            throw new Error("Interwał w minutach musi być większy niż 0.");
         }
+        const subscription = await this.telegramRepository.create(subscribeData);
+        return this.mapToDTO(subscription);
     }
 
     public async getAllActive(): Promise<TelegramSubscriptionDTO[]> {
-        try {
-            const subscriptions = await this.telegramRepository.findAllActive();
-            return subscriptions.map((subscription) => this.mapToDTO(subscription));
-        } catch (error) {
-            throw error;
-        }
-    }
-
-    public async getByChatId(chatId: string): Promise<TelegramSubscriptionDTO> {
-        try {
-            const subscription = await this.telegramRepository.findByChatId(chatId);
-            return this.mapToDTO(subscription);
-        } catch (error) {
-            throw error;
-        }
+        const subscriptions = await this.telegramRepository.findAllActive();
+        return subscriptions.map((subscription) => this.mapToDTO(subscription));
     }
 
     public async update(chatId: string, updateData: UpdateTelegramSubscriptionDTO): Promise<TelegramSubscriptionDTO> {
-        try {
-            if (updateData.intervalMinutes !== undefined && updateData.intervalMinutes <= 0) {
-                throw new Error("Interwał w minutach musi być większy niż 0.");
-            }
-            const updatedSubscription = await this.telegramRepository.update(chatId, updateData);
-            return this.mapToDTO(updatedSubscription);
-        } catch (error) {
-            throw error;
+        if (updateData.intervalMinutes !== undefined && updateData.intervalMinutes <= 0) {
+            throw new Error("Interwał w minutach musi być większy niż 0.");
         }
+        const updatedSubscription = await this.telegramRepository.update(chatId, updateData);
+        return this.mapToDTO(updatedSubscription);
     }
 
     public async unsubscribe(chatId: string): Promise<boolean> {
-        try {
-            return await this.telegramRepository.delete(chatId);
-        } catch (error) {
-            throw error;
-        }
+        return await this.telegramRepository.delete(chatId);
     }
 }

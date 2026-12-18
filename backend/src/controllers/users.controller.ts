@@ -23,7 +23,11 @@ export class UserController {
 
     public getUsers = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const loggedUserId = req.access_token?.userId!;
+            const accessToken = req.accessToken!;
+            if (accessToken.role !== "admin") {
+                throw new HttpError(403, "Brak uprawnień do wyświetlenia tego zasobu.");
+            }
+            const loggedUserId = accessToken.userId;
             const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
             const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
             if (isNaN(page) || page <= 0) {
@@ -39,7 +43,7 @@ export class UserController {
     public getUserById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
-            const user = await this.userService.getUserInfo(id, req.access_token!);
+            const user = await this.userService.getUserInfo(id, req.accessToken!);
             res.status(200).json(user);
         } catch (error) {
             next(error);
@@ -48,20 +52,20 @@ export class UserController {
 
     public getLoggedUserInfo = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const loggedUserId = req.access_token?.userId!;
-            const user = await this.userService.getUserInfo(loggedUserId, req.access_token!);
+            const loggedUserId = req.accessToken!.userId;
+            const user = await this.userService.getUserInfo(loggedUserId, req.accessToken!);
             res.status(200).json(user);
         } catch (error) {
             next(error);
         }
-    }
+    };
 
     public updateUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
             const parsed = UpdateUserSchema.parse({ body: req.body });
-            await this.userService.updateUserPassword(id, req.access_token!, parsed.body);
-            const updatedUser = await this.userService.getUserInfo(id,req.access_token!);
+            await this.userService.updateUser(id, req.accessToken!, parsed.body);
+            const updatedUser = await this.userService.getUserInfo(id, req.accessToken!);
             res.status(200).json(updatedUser);
         } catch (error) {
             next(error);
@@ -75,7 +79,7 @@ export class UserController {
             if (typeof active !== "boolean") {
                 throw new HttpError(400, "Pole 'active' (boolean) jest wymagane.");
             }
-            await this.userService.changeUserActiveStatus(id, req.access_token!, active);
+            await this.userService.changeUserActiveStatus(id, req.accessToken!, active);
             res.status(200).json({ message: "User active status updated.", active });
         } catch (error) {
             next(error);
@@ -85,7 +89,7 @@ export class UserController {
     public deleteUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
-            await this.userService.deleteUser(id, req.access_token!);
+            await this.userService.deleteUser(id, req.accessToken!);
             res.status(204).send();
         } catch (error) {
             next(error);

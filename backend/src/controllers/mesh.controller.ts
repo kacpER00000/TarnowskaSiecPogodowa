@@ -43,7 +43,7 @@ export class MeshController {
 
     public create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const ownerId = req.access_token!.userId;
+            const ownerId = req.accessToken!.userId;
             const parsed = CreateMeshSchema.parse({ body: req.body });
             const created = await this.meshService.create(ownerId, parsed.body);
             res.status(201).json(created);
@@ -56,7 +56,7 @@ export class MeshController {
         try {
             const id = req.params.id as string;
             const parsed = UpdateMeshSchema.parse({ body: req.body });
-            const updated = await this.meshService.update(id, req.access_token!, parsed.body);
+            const updated = await this.meshService.update(id, req.accessToken!, parsed.body);
             res.status(200).json(updated);
         } catch (error) {
             next(error);
@@ -66,7 +66,7 @@ export class MeshController {
     public delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const id = req.params.id as string;
-            await this.meshService.delete(id, req.access_token!);
+            await this.meshService.delete(id, req.accessToken!);
             res.status(204).send();
         } catch (error) {
             next(error);
@@ -75,11 +75,14 @@ export class MeshController {
 
     public deleteStations = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const raw = req.query.stationIds;
-            const stationIds = Array.isArray(raw)
-                ? raw.map(String).filter(Boolean)
-                : typeof raw === "string"
-                  ? raw.split(",").map((s) => s.trim()).filter(Boolean)
+            const rawStationIds = req.query.stationIds;
+            const stationIds = Array.isArray(rawStationIds)
+                ? rawStationIds.map(String).filter(Boolean)
+                : typeof rawStationIds === "string"
+                  ? rawStationIds
+                        .split(",")
+                        .map((stationId) => stationId.trim())
+                        .filter(Boolean)
                   : [];
 
             if (stationIds.length === 0) {
@@ -87,7 +90,7 @@ export class MeshController {
             }
 
             const id = req.params.id as string;
-            await this.meshService.deleteStationsFromMesh(id, req.access_token!, stationIds);
+            await this.meshService.deleteStationsFromMesh(id, req.accessToken!, stationIds);
             res.status(204).send();
         } catch (error) {
             next(error);

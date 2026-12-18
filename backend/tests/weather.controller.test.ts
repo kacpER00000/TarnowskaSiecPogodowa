@@ -52,7 +52,20 @@ describe("WeatherController (/api/weather)", () => {
         assert.equal(res.status, 404);
     });
 
-    it("POST /api/weather - computes and stores current weather from active station readings (201 Created)", async () => {
+    it("POST /api/weather - returns 401 without authentication and 403 for regular user", async () => {
+        const unauthRes = await fetch(`${ctx.baseUrl}/api/weather`, {
+            method: "POST",
+        });
+        assert.equal(unauthRes.status, 401);
+
+        const userRes = await fetch(`${ctx.baseUrl}/api/weather`, {
+            method: "POST",
+            headers: { Cookie: ctx.userCookie },
+        });
+        assert.equal(userRes.status, 403);
+    });
+
+    it("POST /api/weather - admin computes and stores current weather from active station readings (201 Created)", async () => {
         const readingRes = await fetch(`${ctx.baseUrl}/api/readings`, {
             method: "POST",
             headers: {
@@ -78,6 +91,7 @@ describe("WeatherController (/api/weather)", () => {
 
         const res = await fetch(`${ctx.baseUrl}/api/weather`, {
             method: "POST",
+            headers: { Cookie: ctx.adminCookie },
         });
         assert.equal(res.status, 201);
         const body = (await res.json()) as {

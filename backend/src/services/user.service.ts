@@ -2,10 +2,10 @@ import type { IUserRepository, UpdateUserDTO } from "../repositories/user/users.
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
 import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
-import type { LoggedUserDTO, RegisterUserRequest, UpdateUserRequest, UserDTO, UserListDTO } from "../types/types.js";
+import type { JwtPayload, RegisterUserRequest, UpdateUserRequest, UserDTO, UserListDTO } from "../types/types.js";
+import type { User } from "../models/users.model.js";
 import { format } from "date-fns";
 import { compare, genSalt, hash } from "bcryptjs";
-import type { JwtPayload } from "jsonwebtoken";
 
 export class UserService {
     private readonly PAGE_SIZE = 10;
@@ -17,37 +17,27 @@ export class UserService {
         private readonly meshRepository?: IMeshRepository
     ) {}
 
-    public async addUser(registerRequest: RegisterUserRequest): Promise<UserDTO> {
-        try {
-            const user = await this.userRepository.create(registerRequest);
-            return {
-                userId: user.id,
-                email: user.email,
-                login: user.login,
-                birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
-                role: user.role,
-            };
-        } catch (error) {
-            throw error;
-        }
+    private mapToDTO(user: User): UserDTO {
+        return {
+            userId: user.id,
+            email: user.email,
+            login: user.login,
+            birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
+            role: user.role,
+        };
     }
 
-    public async getUserInfo(userId: string, access_token: JwtPayload): Promise<UserDTO> {
-        if(userId !== access_token.userId && access_token.role !== 'admin'){
+    public async addUser(registerRequest: RegisterUserRequest): Promise<UserDTO> {
+        const user = await this.userRepository.create(registerRequest);
+        return this.mapToDTO(user);
+    }
+
+    public async getUserInfo(userId: string, accessToken: JwtPayload): Promise<UserDTO> {
+        if (userId !== accessToken.userId && accessToken.role !== "admin") {
             throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
         }
-        try {
-            const user = await this.userRepository.findById(userId);
-            return {
-                userId: user.id,
-                email: user.email,
-                login: user.login,
-                birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
-                role: user.role,
-            };
-        } catch (error) {
-            throw error;
-        }
+        const user = await this.userRepository.findById(userId);
+        return this.mapToDTO(user);
     }
 
     private async deactivateUserResources(userId: string): Promise<void> {
@@ -70,8 +60,8 @@ export class UserService {
         }
     }
 
-    public async changeUserActiveStatus(userId: string, access_token: JwtPayload, status: boolean): Promise<void> {
-        if(userId !== access_token.userId && access_token.role !== 'admin'){
+    public async changeUserActiveStatus(userId: string, accessToken: JwtPayload, status: boolean): Promise<void> {
+        if (userId !== accessToken.userId && accessToken.role !== "admin") {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         await this.userRepository.findById(userId);
@@ -82,8 +72,8 @@ export class UserService {
         }
     }
 
-    public async deleteUser(userId: string, access_token: JwtPayload): Promise<boolean> {
-        if(userId !== access_token.userId && access_token.role !== 'admin'){
+    public async deleteUser(userId: string, accessToken: JwtPayload): Promise<boolean> {
+        if (userId !== accessToken.userId && accessToken.role !== "admin") {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         await this.userRepository.findById(userId);
@@ -132,9 +122,14 @@ export class UserService {
 
         return await this.userRepository.delete(userId);
     }
-    public async updateUserPassword(userId: string, access_token: JwtPayload, updateUserRequest: UpdateUserRequest): Promise<void> {
-        if(userId !== access_token.userId && access_token.role !== 'admin'){
-            throw new Error("Brak uprawnień do wyświetlenia tego zasobu.");
+
+    public async updateUser(
+        userId: string,
+        accessToken: JwtPayload,
+        updateUserRequest: UpdateUserRequest
+    ): Promise<void> {
+        if (userId !== accessToken.userId && accessToken.role !== "admin") {
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         const user = await this.userRepository.findById(userId);
         if (!user.active) {
@@ -146,7 +141,7 @@ export class UserService {
 
         if (updateUserRequest.email && updateUserRequest.email !== user.email) {
             const emailTaken = allUsers.some(
-                (u) => u.id !== userId && u.email === updateUserRequest.email
+                (existingUser) => existingUser.id !== userId && existingUser.email === updateUserRequest.email
             );
             if (emailTaken) {
                 throw new Error("Użytkownik z tym adresem e-mail już istnieje.");
@@ -163,7 +158,7 @@ export class UserService {
                 throw new Error("Nowy login musi różnić się od obecnego.");
             }
             const loginTaken = allUsers.some(
-                (u) => u.id !== userId && u.login === updateUserRequest.login
+                (existingUser) => existingUser.id !== userId && existingUser.login === updateUserRequest.login
             );
             if (loginTaken) {
                 throw new Error("Użytkownik z tym loginem już istnieje.");
@@ -182,28 +177,21 @@ export class UserService {
         await this.userRepository.update(userId, updateData);
     }
 
-    public async getUserByLoginAndPassword(login: string, password: string): Promise<LoggedUserDTO | null> {
+    public async getUserByLoginAndPassword(login: string, password: string): Promise<UserDTO | null> {
+        let user: User;
         try {
-            const user = await this.userRepository.findByLogin(login);
-            if (!user.active) {
-                throw new Error("Konto użytkownika jest nieaktywne.");
-            }
-            const isPasswordValid = await compare(password, user.passwordHash);
-            return isPasswordValid
-                ? {
-                    userId: user.id,
-                    login: user.login,
-                    email: user.email,
-                    birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
-                    role: user.role
-                }
-                : null;
-        } catch (error) {
-            throw error;
+            user = await this.userRepository.findByLogin(login);
+        } catch {
+            return null;
         }
+        if (!user.active) {
+            throw new Error("Konto użytkownika jest nieaktywne.");
+        }
+        const isPasswordValid = await compare(password, user.passwordHash);
+        return isPasswordValid ? this.mapToDTO(user) : null;
     }
 
-    public getUsers = async (loggedUserId: string, page: number, search?: string): Promise<UserListDTO> => {
+    public async getUsers(loggedUserId: string, page: number, search?: string): Promise<UserListDTO> {
         const allUsers = await this.userRepository.findAll();
         const normalizedSearch = search?.trim().toLowerCase();
         const filteredUsers = allUsers.filter((user) => {
@@ -221,25 +209,16 @@ export class UserService {
 
         const totalLength = filteredUsers.length;
         const pageCount = Math.ceil(totalLength / this.PAGE_SIZE);
-        const skipNumber = (page - 1) * this.PAGE_SIZE;
+        const skipCount = (page - 1) * this.PAGE_SIZE;
 
-        const paginatedUsers = [...filteredUsers]
-            .reverse()
-            .slice(skipNumber, skipNumber + this.PAGE_SIZE);
-
-        const users: UserDTO[] = paginatedUsers.map((user) => ({
-            userId: user.id,
-            email: user.email,
-            login: user.login,
-            birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
-            role: user.role,
-        }));
+        const paginatedUsers = [...filteredUsers].reverse().slice(skipCount, skipCount + this.PAGE_SIZE);
+        const users: UserDTO[] = paginatedUsers.map((user) => this.mapToDTO(user));
 
         return {
-            users: users,
-            page: page,
-            pageCount: pageCount,
-            last: page >= pageCount
+            users,
+            page,
+            pageCount,
+            last: page >= pageCount,
         };
     }
 }

@@ -50,81 +50,92 @@ export class MeshService {
     }
 
     public async create(ownerId: string, createMeshRequest: CreateMeshRequest): Promise<MeshDTO> {
-        try {
-            const user = await this.userRepository.findById(ownerId);
-            if (!user.active) {
-                throw new Error("Nieaktywny użytkownik nie może utworzyć sieci mesh.");
-            }
-            const newMesh = await this.meshRepository.create(ownerId, createMeshRequest);
-            return await this.mapToDTO(newMesh);
-        } catch (error) {
-            throw error;
+        const user = await this.userRepository.findById(ownerId);
+        if (!user.active) {
+            throw new Error("Nieaktywny użytkownik nie może utworzyć sieci mesh.");
         }
+        const newMesh = await this.meshRepository.create(ownerId, createMeshRequest);
+        return await this.mapToDTO(newMesh);
     }
 
     public async getAll(search?: string): Promise<MeshDTO[]> {
-        try {
-            const meshes = await this.meshRepository.findAll();
-            const dtos = await Promise.all(meshes.map((mesh) => this.mapToDTO(mesh)));
-            const normalizedSearch = search?.trim().toLowerCase();
-            if (!normalizedSearch) {
-                return dtos;
-            }
-            return dtos.filter(
-                (mesh) =>
-                    mesh.name.toLowerCase().includes(normalizedSearch) ||
-                    mesh.description.toLowerCase().includes(normalizedSearch) ||
-                    (mesh.owner?.login.toLowerCase().includes(normalizedSearch) ?? false)
-            );
-        } catch (error) {
-            throw error;
+        const meshes = await this.meshRepository.findAll();
+        const meshDTOs = await Promise.all(meshes.map((mesh) => this.mapToDTO(mesh)));
+        const normalizedSearch = search?.trim().toLowerCase();
+        if (!normalizedSearch) {
+            return meshDTOs;
         }
+        return meshDTOs.filter(
+            (mesh) =>
+                mesh.name.toLowerCase().includes(normalizedSearch) ||
+                mesh.description.toLowerCase().includes(normalizedSearch) ||
+                (mesh.owner?.login.toLowerCase().includes(normalizedSearch) ?? false)
+        );
     }
 
     public async getById(id: string): Promise<MeshDTO> {
-        try {
-            const mesh = await this.meshRepository.findById(id);
-            return await this.mapToDTO(mesh);
-        } catch (error) {
-            throw error;
-        }
+        const mesh = await this.meshRepository.findById(id);
+        return await this.mapToDTO(mesh);
     }
 
     public async update(id: string, accessToken: JwtPayload, updateMeshRequest: UpdateMeshRequest): Promise<MeshDTO> {
-        try {
-            const user = await this.userRepository.findById(accessToken.userId);
-            if (!user.active) {
-                throw new Error("Nieaktywny użytkownik nie może zaktualizować sieci mesh.");
-            }
-            const mesh = await this.meshRepository.findById(id);
-            if (mesh.ownerId !== accessToken.userId && accessToken.role !== "admin") {
-                throw new Error("Brak uprawnień do edycji tego zasobu.");
-            }
+        const user = await this.userRepository.findById(accessToken.userId);
+        if (!user.active) {
+            throw new Error("Nieaktywny użytkownik nie może zaktualizować sieci mesh.");
+        }
+        const mesh = await this.meshRepository.findById(id);
+        if (mesh.ownerId !== accessToken.userId && accessToken.role !== "admin") {
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
+        }
 
-            const updatedMesh = await this.meshRepository.update(mesh.ownerId, id, updateMeshRequest);
-            return await this.mapToDTO(updatedMesh);
-        } catch (error) {
-            throw error;
+        const updatedMesh = await this.meshRepository.update(mesh.ownerId, id, updateMeshRequest);
+        return await this.mapToDTO(updatedMesh);
+    }
+
+    public async deleteStationsFromMesh(meshId: string, accessToken: JwtPayload, stationIds: string[]): Promise<void> {
+        const user = await this.userRepository.findById(accessToken.userId);
+        if (!user.active) {
+            throw new Error("Nieaktywny użytkownik nie może zaktualizować sieci mesh.");
+        }
+        const mesh = await this.meshRepository.findById(meshId);
+        if (mesh.ownerId !== accessToken.userId && accessToken.role !== "admin") {
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
+        }
+        const stations = await this.stationRepository?.findByMeshId(meshId);
+        if (stations === undefined) {
+            return;
+        }
+        const stationsToDetach = stations.filter((station) => stationIds.includes(station.id));
+        for (const station of stationsToDetach) {
+            await this.stationRepository?.update(station.ownerId, station.id, { meshId: null, active: false });
+            if (this.apiKeyRepository) {
+                const stationKeys = await this.apiKeyRepository.findByStationId(station.id);
+                for (const key of stationKeys) {
+                    if (!key.revokedAt) {
+                        await this.apiKeyRepository.delete(key.userId, key.id);
+                    }
+                }
+            }
         }
     }
 
-    public async deleteStationsFromMesh(meshId: string, accessToken: JwtPayload, stationsId: string[]): Promise<void> {
-        try{
-            const user = await this.userRepository.findById(accessToken.userId);
-            if (!user.active) {
-                throw new Error("Nieaktywny użytkownik nie może zaktualizować sieci mesh.");
-            }
-            const mesh = await this.meshRepository.findById(meshId);
-            if (mesh.ownerId !== accessToken.userId && accessToken.role !== "admin") {
-                throw new Error("Brak uprawnień do edycji tego zasobu.");
-            }
-            const stations = await this.stationRepository?.findByMeshId(meshId);
-            if (stations === undefined) {
-                return;
-            }
-            const filteredStations = stations.filter((s) => stationsId.includes(s.id));
-            for (const station of filteredStations) {
-                await this.stationRepository?.update(station.ownerId, station.id, { meshId: null, active: false });
+    public async delete(id: string, accessToken: JwtPayload): Promise<boolean> {
+        const user = await this.userRepository.findById(accessToken.userId);
+        if (!user.active) {
+            throw new Error("Nieaktywny użytkownik nie może usunąć sieci mesh.");
+        }
+        const mesh = await this.meshRepository.findById(id);
+        if (mesh.ownerId !== accessToken.userId && accessToken.role !== "admin") {
+            throw new Error("Brak uprawnień do edycji tego zasobu.");
+        }
+
+        if (this.stationRepository) {
+            const stationsInMesh = await this.stationRepository.findByMeshId(id);
+            for (const station of stationsInMesh) {
+                await this.stationRepository.update(station.ownerId, station.id, {
+                    active: false,
+                    meshId: null,
+                });
                 if (this.apiKeyRepository) {
                     const stationKeys = await this.apiKeyRepository.findByStationId(station.id);
                     for (const key of stationKeys) {
@@ -134,43 +145,8 @@ export class MeshService {
                     }
                 }
             }
-        } catch (error) {
-            throw error;
         }
-    }
 
-    public async delete(id: string, accessToken: JwtPayload): Promise<boolean> {
-        try {
-            const user = await this.userRepository.findById(accessToken.userId);
-            if (!user.active) {
-                throw new Error("Nieaktywny użytkownik nie może usunąć sieci mesh.");
-            }
-            const mesh = await this.meshRepository.findById(id);
-            if (mesh.ownerId !== accessToken.userId && accessToken.role !== "admin") {
-                throw new Error("Brak uprawnień do edycji tego zasobu.");
-            }
-
-            if (this.stationRepository) {
-                const stationsInMesh = await this.stationRepository.findByMeshId(id);
-                for (const station of stationsInMesh) {
-                    await this.stationRepository.update(station.ownerId, station.id, {
-                        active: false,
-                        meshId: null,
-                    });
-                    if (this.apiKeyRepository) {
-                        const stationKeys = await this.apiKeyRepository.findByStationId(station.id);
-                        for (const key of stationKeys) {
-                            if (!key.revokedAt) {
-                                await this.apiKeyRepository.delete(key.userId, key.id);
-                            }
-                        }
-                    }
-                }
-            }
-
-            return await this.meshRepository.delete(mesh.ownerId, id);
-        } catch (error) {
-            throw error;
-        }
+        return await this.meshRepository.delete(mesh.ownerId, id);
     }
 }

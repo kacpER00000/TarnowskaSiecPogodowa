@@ -18,6 +18,13 @@ describe("UserController (/api/users)", () => {
         assert.equal(res.status, 401);
     });
 
+    it("GET /api/users - returns 403 for regular user", async () => {
+        const res = await fetch(`${ctx.baseUrl}/api/users?page=1`, {
+            headers: { Cookie: ctx.userCookie },
+        });
+        assert.equal(res.status, 403);
+    });
+
     it("GET /api/users - returns paginated list of users (200 OK)", async () => {
         const res = await fetch(`${ctx.baseUrl}/api/users?page=1`, {
             headers: { Cookie: ctx.adminCookie },

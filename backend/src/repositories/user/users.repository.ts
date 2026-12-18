@@ -1,7 +1,7 @@
-import type { User } from '../../models/users.model.js';
-import type {RegisterUserRequest} from "../../types/types.js";
+import type { User } from "../../models/users.model.js";
+import type { RegisterUserRequest } from "../../types/types.js";
 
-export type UpdateUserDTO = Partial<Omit<User, 'id'>>;
+export type UpdateUserDTO = Partial<Omit<User, "id">>;
 
 export interface IUserRepository {
     findAll(): Promise<User[]>;

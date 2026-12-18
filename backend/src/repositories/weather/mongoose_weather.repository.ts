@@ -31,9 +31,7 @@ export class MongooseWeatherRepository implements IWeatherRepository {
     }
 
     public async getLatest(): Promise<Weather | null> {
-        const latest = await WeatherModel.findOne()
-            .sort({ createdAt: -1 })
-            .lean<LeanWeather | null>();
+        const latest = await WeatherModel.findOne().sort({ createdAt: -1 }).lean<LeanWeather | null>();
 
         return latest ? this.mapToModel(latest) : null;
     }

@@ -1,13 +1,16 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import type { ReadingService } from "../services/readings.service.js";
-import {AddReadingSchema, MetricTypeSchema} from "../types/types.js";
+import { AddReadingSchema, MetricTypeSchema } from "../types/types.js";
 import { HttpError } from "./error_handler.js";
 import type { ApiKeyService } from "../services/api_keys.service.js";
 
 export class ReadingController {
     public readonly router: Router;
 
-    constructor(private readonly readingService: ReadingService, private readonly apiKeyService: ApiKeyService) {
+    constructor(
+        private readonly readingService: ReadingService,
+        private readonly apiKeyService: ApiKeyService
+    ) {
         this.router = Router();
         this.initializeRoutes();
     }
@@ -68,7 +71,11 @@ export class ReadingController {
     public getMetricByDatesBetween = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const stationId = req.params.stationId as string;
-            const { startDate, endDate, metricType } = req.query as { startDate?: string; endDate?: string, metricType?: string };
+            const { startDate, endDate, metricType } = req.query as {
+                startDate?: string;
+                endDate?: string;
+                metricType?: string;
+            };
             if (!startDate) {
                 throw new HttpError(400, "Parametr zapytania 'startDate' jest wymagany.");
             }
@@ -81,8 +88,8 @@ export class ReadingController {
                 throw new HttpError(400, "Nieprawidłowy format daty 'endDate'.");
             }
 
-            const metricParsed = MetricTypeSchema.safeParse({metric: metricType});
-            if(!metricParsed.success){
+            const metricParsed = MetricTypeSchema.safeParse({ metric: metricType });
+            if (!metricParsed.success) {
                 throw new HttpError(400, "Nieprawidłowy typ metryki.");
             }
             const { metric } = metricParsed.data;

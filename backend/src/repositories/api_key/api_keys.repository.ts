@@ -1,7 +1,7 @@
-import type { ApiKey } from '../../models/api_keys.model.js';
-import type {CreateApiKeyRequest, FirstApiKey} from "../../types/types.js";
+import type { ApiKey } from "../../models/api_keys.model.js";
+import type { FirstApiKey } from "../../types/types.js";
 
-export type UpdateApiKeyDTO = Partial<Omit<ApiKey, 'id' | 'createdAt'>>;
+export type UpdateApiKeyDTO = Partial<Omit<ApiKey, "id" | "createdAt">>;
 
 export interface IApiKeyRepository {
     findAll(): Promise<ApiKey[]>;

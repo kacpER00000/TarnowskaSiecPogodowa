@@ -74,17 +74,21 @@ export const useMap = ({ stations, addMarkerAction, clickMarkerAction }: MapHook
 
                 const markersLayer = new LayerGroup();
                 stations.forEach((station) => {
+                    const popupContent = document.createElement("div");
+                    const title = document.createElement("strong");
+                    title.textContent = station.name;
+                    const divider = document.createElement("hr");
+                    const latLine = document.createElement("p");
+                    latLine.textContent = `Szerokość geo.: ${station.lat}`;
+                    const lngLine = document.createElement("p");
+                    lngLine.textContent = `Długość geo.: ${station.lng}`;
+                    const elevLine = document.createElement("p");
+                    elevLine.textContent = `Wysokość n.p.m.: ${station.elevation}`;
+                    popupContent.append(title, divider, latLine, lngLine, elevLine);
+
                     const marker = new Marker([station.lat, station.lng], { icon: customIcon })
                         .addTo(markersLayer)
-                        .bindPopup(`
-                            <div>
-                                <strong>${station.name}</strong>
-                                <hr/>
-                                <p>Szerokość geo.: ${station.lat}</p>
-                                <p>Wysokość geo.: ${station.lng}</p>
-                                <p>Wysokość n.p.m.: ${station.elevation}</p>
-                            </div>
-                        `);
+                        .bindPopup(popupContent);
                     if(clickMarkerActionRef.current !== undefined){
                         marker.on('click', () => {
                             clickMarkerActionRef.current?.(station.id);

@@ -1,5 +1,5 @@
 import { isValidObjectId, Types } from "mongoose";
-import type { IStationRepository, UpdateStationRequest } from "./stations.repository.js";
+import type { IStationRepository, UpdateStationDTO } from "./stations.repository.js";
 import type { Station } from "../../models/stations.model.js";
 import type { User } from "../../models/users.model.js";
 import type { Mesh } from "../../models/mesh.model.js";
@@ -20,10 +20,7 @@ type PopulatedLeanStation = Omit<IStationDocument, "ownerId" | "meshId"> & {
     meshId: PopulatedMeshDoc | Types.ObjectId | null;
 };
 
-const STATION_POPULATE = [
-    { path: "ownerId" },
-    { path: "meshId", populate: { path: "ownerId" } },
-];
+const STATION_POPULATE = [{ path: "ownerId" }, { path: "meshId", populate: { path: "ownerId" } }];
 
 function isPopulatedUser(value: PopulatedUserDoc | Types.ObjectId | null): value is PopulatedUserDoc {
     return value !== null && !(value instanceof Types.ObjectId) && "login" in value;
@@ -143,9 +140,7 @@ export class MongooseStationRepository implements IStationRepository {
     }
 
     public async findAll(): Promise<Station[]> {
-        const stations = await StationModel.find()
-            .populate(STATION_POPULATE)
-            .lean<PopulatedLeanStation[]>();
+        const stations = await StationModel.find().populate(STATION_POPULATE).lean<PopulatedLeanStation[]>();
         return stations.map((s) => this.mapToModel(s));
     }
 
@@ -153,9 +148,7 @@ export class MongooseStationRepository implements IStationRepository {
         if (!isValidObjectId(id)) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
-        const station = await StationModel.findById(id)
-            .populate(STATION_POPULATE)
-            .lean<PopulatedLeanStation | null>();
+        const station = await StationModel.findById(id).populate(STATION_POPULATE).lean<PopulatedLeanStation | null>();
         if (!station) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
@@ -186,7 +179,7 @@ export class MongooseStationRepository implements IStationRepository {
         return stations.map((s) => this.mapToModel(s));
     }
 
-    public async update(ownerId: string | null, id: string, data: UpdateStationRequest): Promise<Station> {
+    public async update(ownerId: string | null, id: string, data: UpdateStationDTO): Promise<Station> {
         if (!isValidObjectId(id)) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
@@ -227,11 +220,7 @@ export class MongooseStationRepository implements IStationRepository {
             }
         }
 
-        const updatedStation = await StationModel.findByIdAndUpdate(
-            id,
-            { $set: updatePayload },
-            { new: true }
-        )
+        const updatedStation = await StationModel.findByIdAndUpdate(id, { $set: updatePayload }, { new: true })
             .populate(STATION_POPULATE)
             .lean<PopulatedLeanStation | null>();
 

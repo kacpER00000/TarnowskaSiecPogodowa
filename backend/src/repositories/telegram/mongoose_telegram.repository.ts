@@ -85,10 +85,7 @@ export class MongooseTelegramRepository implements ITelegramRepository {
         return this.mapToModel(subscription);
     }
 
-    public async update(
-        chatId: string,
-        data: UpdateTelegramSubscriptionDTO
-    ): Promise<TelegramSubscription> {
+    public async update(chatId: string, data: UpdateTelegramSubscriptionDTO): Promise<TelegramSubscription> {
         const updated = await TelegramSubscriptionModel.findOneAndUpdate(
             { chatId },
             { $set: data },

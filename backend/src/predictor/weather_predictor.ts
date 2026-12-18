@@ -1,7 +1,7 @@
-import * as tf from '@tensorflow/tfjs';
-import * as fs from 'fs/promises';
-import * as path from 'path';
-import type {Reading} from "../models/readings.model.js";
+import * as tf from "@tensorflow/tfjs";
+import * as fs from "fs/promises";
+import * as path from "path";
+import type { Reading } from "../models/readings.model.js";
 
 export interface WeatherPrediction {
     timestamp: Date;
@@ -29,28 +29,28 @@ export class WeatherPredictor {
         this.horizon = horizon;
     }
 
-    private extractFeatures(r: Reading): number[] {
-        const windRad = (r.windDirection * Math.PI) / 180;
-        const date = new Date(r.createdAt);
+    private extractFeatures(reading: Reading): number[] {
+        const windDirectionRadians = (reading.windDirection * Math.PI) / 180;
+        const date = new Date(reading.createdAt);
         const hour = date.getHours() + date.getMinutes() / 60;
-        const hourRad = (hour * 2 * Math.PI) / 24;
+        const hourRadians = (hour * 2 * Math.PI) / 24;
 
         return [
-            r.temperature,
-            r.feelTemperature,
-            r.pressure,
-            r.humidity,
-            r.dewPoint,
-            r.windCurrentSpeed,
-            r.windGustSpeed,
-            Math.sin(windRad),
-            Math.cos(windRad),
-            r.rainPerHour,
-            r.indexUV,
-            r.pm25,
-            r.pm10,
-            Math.sin(hourRad),
-            Math.cos(hourRad),
+            reading.temperature,
+            reading.feelTemperature,
+            reading.pressure,
+            reading.humidity,
+            reading.dewPoint,
+            reading.windCurrentSpeed,
+            reading.windGustSpeed,
+            Math.sin(windDirectionRadians),
+            Math.cos(windDirectionRadians),
+            reading.rainPerHour,
+            reading.indexUV,
+            reading.pm25,
+            reading.pm10,
+            Math.sin(hourRadians),
+            Math.cos(hourRadians),
         ];
     }
 
@@ -60,41 +60,41 @@ export class WeatherPredictor {
 
         for (const row of data) {
             for (let i = 0; i < this.numFeatures; i++) {
-                const val = row[i] ?? 0;
+                const value = row[i] ?? 0;
                 const currentMin = min[i] ?? Infinity;
                 const currentMax = max[i] ?? -Infinity;
-                if (val < currentMin) min[i] = val;
-                if (val > currentMax) max[i] = val;
+                if (value < currentMin) min[i] = value;
+                if (value > currentMax) max[i] = value;
             }
         }
         return { min, max };
     }
 
     private normalizeRow(row: number[], stats: NormalizationStats): number[] {
-        return row.map((val, i) => {
-            const minVal = stats.min[i] ?? 0;
-            const maxVal = stats.max[i] ?? 0;
-            const range = maxVal - minVal;
-            return range === 0 ? 0 : (val - minVal) / range;
+        return row.map((value, index) => {
+            const minValue = stats.min[index] ?? 0;
+            const maxValue = stats.max[index] ?? 0;
+            const range = maxValue - minValue;
+            return range === 0 ? 0 : (value - minValue) / range;
         });
     }
 
     private denormalizeStep(normalizedTargets: number[], timestamp: Date): WeatherPrediction {
-        if (!this.stats) throw new Error('Missing normalization stats.');
+        if (!this.stats) throw new Error("Missing normalization stats.");
 
-        const denorm = (val: number, featureIdx: number) => {
-            const minVal = this.stats!.min[featureIdx] ?? 0;
-            const maxVal = this.stats!.max[featureIdx] ?? 0;
-            const range = maxVal - minVal;
-            return val * range + minVal;
+        const denormalizeValue = (value: number, featureIndex: number) => {
+            const minValue = this.stats!.min[featureIndex] ?? 0;
+            const maxValue = this.stats!.max[featureIndex] ?? 0;
+            const range = maxValue - minValue;
+            return value * range + minValue;
         };
 
         return {
             timestamp,
-            temperature: denorm(normalizedTargets[0] ?? 0, this.targetIndices[0]),
-            pressure: denorm(normalizedTargets[1] ?? 0, this.targetIndices[1]),
-            humidity: Math.min(100, Math.max(0, denorm(normalizedTargets[2] ?? 0, this.targetIndices[2]))),
-            rainPerHour: Math.max(0, denorm(normalizedTargets[3] ?? 0, this.targetIndices[3])),
+            temperature: denormalizeValue(normalizedTargets[0] ?? 0, this.targetIndices[0]),
+            pressure: denormalizeValue(normalizedTargets[1] ?? 0, this.targetIndices[1]),
+            humidity: Math.min(100, Math.max(0, denormalizeValue(normalizedTargets[2] ?? 0, this.targetIndices[2]))),
+            rainPerHour: Math.max(0, denormalizeValue(normalizedTargets[3] ?? 0, this.targetIndices[3])),
         };
     }
 
@@ -110,12 +110,12 @@ export class WeatherPredictor {
         );
 
         model.add(tf.layers.dropout({ rate: 0.2 }));
-        model.add(tf.layers.dense({ units: 32, activation: 'relu' }));
+        model.add(tf.layers.dense({ units: 32, activation: "relu" }));
         model.add(tf.layers.dense({ units: this.horizon * this.targetIndices.length }));
 
         model.compile({
             optimizer: tf.train.adam(0.003),
-            loss: 'meanSquaredError',
+            loss: "meanSquaredError",
         });
 
         return model;
@@ -126,9 +126,7 @@ export class WeatherPredictor {
             throw new Error(`At least ${this.windowSize + this.horizon} readings are required.`);
         }
 
-        const sorted = [...readings].sort(
-            (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-        );
+        const sorted = [...readings].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
         const rawFeatures = sorted.map((r) => this.extractFeatures(r));
         this.stats = this.computeStats(rawFeatures);
@@ -140,9 +138,7 @@ export class WeatherPredictor {
         for (let i = 0; i <= normalized.length - this.windowSize - this.horizon; i++) {
             const window = normalized.slice(i, i + this.windowSize);
             const futureSteps = normalized.slice(i + this.windowSize, i + this.windowSize + this.horizon);
-            const target = futureSteps.flatMap((step) =>
-                this.targetIndices.map((idx) => step[idx] ?? 0)
-            );
+            const target = futureSteps.flatMap((step) => this.targetIndices.map((idx) => step[idx] ?? 0));
 
             xs.push(window);
             ys.push(target);
@@ -168,7 +164,7 @@ export class WeatherPredictor {
 
     predict(recentReadings: Reading[]): WeatherPrediction[] {
         if (!this.model || !this.stats) {
-            throw new Error('Model has not been trained yet.');
+            throw new Error("Model has not been trained yet.");
         }
         if (recentReadings.length < this.windowSize) {
             throw new Error(`Provide at least ${this.windowSize} recent readings.`);
@@ -180,12 +176,10 @@ export class WeatherPredictor {
 
         const lastReading = lastWindow[lastWindow.length - 1];
         if (!lastReading) {
-            throw new Error('No readings available.');
+            throw new Error("No readings available.");
         }
 
-        const normalizedWindow = lastWindow.map((r) =>
-            this.normalizeRow(this.extractFeatures(r), this.stats!)
-        );
+        const normalizedWindow = lastWindow.map((r) => this.normalizeRow(this.extractFeatures(r), this.stats!));
 
         const predictionArray = tf.tidy(() => {
             const inputTensor = tf.tensor3d([normalizedWindow]);
@@ -208,19 +202,16 @@ export class WeatherPredictor {
 
     async save(dirPath: string): Promise<void> {
         if (!this.model || !this.stats) {
-            throw new Error('Model has not been trained yet.');
+            throw new Error("Model has not been trained yet.");
         }
 
         await fs.mkdir(dirPath, { recursive: true });
-        await fs.writeFile(
-            path.join(dirPath, 'stats.json'),
-            JSON.stringify(this.stats)
-        );
+        await fs.writeFile(path.join(dirPath, "stats.json"), JSON.stringify(this.stats));
 
         await this.model.save(
             tf.io.withSaveHandler(async (artifacts) => {
                 await fs.writeFile(
-                    path.join(dirPath, 'model.json'),
+                    path.join(dirPath, "model.json"),
                     JSON.stringify({
                         modelTopology: artifacts.modelTopology,
                         weightSpecs: artifacts.weightSpecs,
@@ -231,13 +222,13 @@ export class WeatherPredictor {
                     const weightBuffer = Array.isArray(artifacts.weightData)
                         ? Buffer.concat(artifacts.weightData.map((buf) => Buffer.from(buf)))
                         : Buffer.from(artifacts.weightData);
-                    await fs.writeFile(path.join(dirPath, 'weights.bin'), weightBuffer);
+                    await fs.writeFile(path.join(dirPath, "weights.bin"), weightBuffer);
                 }
 
                 return {
                     modelArtifactsInfo: {
                         dateSaved: new Date(),
-                        modelTopologyType: 'JSON',
+                        modelTopologyType: "JSON",
                     },
                 };
             })
@@ -245,16 +236,16 @@ export class WeatherPredictor {
     }
 
     async load(dirPath: string): Promise<void> {
-        const statsRaw = await fs.readFile(path.join(dirPath, 'stats.json'), 'utf-8');
+        const statsRaw = await fs.readFile(path.join(dirPath, "stats.json"), "utf-8");
         this.stats = JSON.parse(statsRaw) as NormalizationStats;
 
-        const modelRaw = await fs.readFile(path.join(dirPath, 'model.json'), 'utf-8');
+        const modelRaw = await fs.readFile(path.join(dirPath, "model.json"), "utf-8");
         const { modelTopology, weightSpecs } = JSON.parse(modelRaw) as {
             modelTopology: Record<string, unknown>;
             weightSpecs: tf.io.WeightsManifestEntry[];
         };
 
-        const weightsBuffer = await fs.readFile(path.join(dirPath, 'weights.bin'));
+        const weightsBuffer = await fs.readFile(path.join(dirPath, "weights.bin"));
         const weightData = weightsBuffer.buffer.slice(
             weightsBuffer.byteOffset,
             weightsBuffer.byteOffset + weightsBuffer.byteLength

@@ -3,19 +3,16 @@ import type { Forecast } from "../../models/forecasts.model.js";
 import type { WeatherPrediction } from "../../predictor/weather_predictor.js";
 
 export class MockForecastRepository implements IForecastRepository {
-    private static numOfForecasts = 0;
+    private static lastId = 0;
 
     constructor(private forecasts: Forecast[] = []) {
-        MockForecastRepository.numOfForecasts = Math.max(
-            MockForecastRepository.numOfForecasts,
-            forecasts.length
-        );
+        MockForecastRepository.lastId = Math.max(MockForecastRepository.lastId, forecasts.length);
     }
 
-    create(predictions: WeatherPrediction[]): Promise<Forecast> {
-        MockForecastRepository.numOfForecasts++;
+    public create(predictions: WeatherPrediction[]): Promise<Forecast> {
+        MockForecastRepository.lastId++;
         const forecast: Forecast = {
-            id: MockForecastRepository.numOfForecasts.toString(),
+            id: MockForecastRepository.lastId.toString(),
             createdAt: new Date(),
             predictions,
         };
@@ -23,7 +20,7 @@ export class MockForecastRepository implements IForecastRepository {
         return Promise.resolve(forecast);
     }
 
-    findLatest(): Promise<Forecast | null> {
+    public findLatest(): Promise<Forecast | null> {
         if (this.forecasts.length === 0) {
             return Promise.resolve(null);
         }
@@ -33,10 +30,10 @@ export class MockForecastRepository implements IForecastRepository {
         return Promise.resolve(sorted[0] ?? null);
     }
 
-    findByDatesBetween(startDate: Date, end?: Date): Promise<Forecast[]> {
-        const endDate = end ?? new Date();
+    public findByDatesBetween(startDate: Date, endDate?: Date): Promise<Forecast[]> {
+        const effectiveEndDate = endDate ?? new Date();
         const filtered = this.forecasts.filter(
-            (f) => f.createdAt > startDate && f.createdAt <= endDate
+            (forecast) => forecast.createdAt >= startDate && forecast.createdAt <= effectiveEndDate
         );
         return Promise.resolve(filtered);
     }

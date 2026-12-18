@@ -46,10 +46,7 @@ async function seed(): Promise<void> {
     }
 
     console.log("Tworzenie użytkowników...");
-    const [adminHash, userHash] = await Promise.all([
-        hashValue("Admin123!"),
-        hashValue("User123!"),
-    ]);
+    const [adminHash, userHash] = await Promise.all([hashValue("Admin123!"), hashValue("User123!")]);
 
     const [adminUser, janUser, annaUser, inactiveUser] = await Promise.all([
         UserModel.create({
@@ -106,55 +103,53 @@ async function seed(): Promise<void> {
     ]);
 
     console.log("Tworzenie stacji pogodowych...");
-    const [stationRynek, stationPark, stationGora, _stationOsiedle, stationMoscice] =
-        await Promise.all([
-            StationModel.create({
-                name: "Tarnów Rynek",
-                lat: 50.0121,
-                lng: 20.9886,
-                elevation: 210,
-                active: true,
-                ownerId: janUser._id,
-                meshId: meshCentrum._id,
-            }),
-            StationModel.create({
-                name: "Park Strzelecki",
-                lat: 50.0185,
-                lng: 20.9921,
-                elevation: 215,
-                active: true,
-                ownerId: janUser._id,
-                meshId: meshCentrum._id,
-            }),
-            StationModel.create({
-                name: "Góra św. Marcina",
-                lat: 49.9928,
-                lng: 21.0036,
-                elevation: 384,
-                active: true,
-                ownerId: annaUser._id,
-                meshId: meshPolnoc._id,
-            }),
-            StationModel.create({
-                name: "Osiedle Zielone",
-                lat: 50.0241,
-                lng: 21.0012,
-                elevation: 228,
-                active: false,
-                ownerId: annaUser._id,
-                meshId: meshPolnoc._id,
-            }),
-            StationModel.create({
-                name: "Mościce - Azoty",
-                lat: 50.0089,
-                lng: 20.9347,
-                elevation: 202,
-                active: true,
-                ownerId: adminUser._id,
-                meshId: meshMoscice._id,
-            }),
-        ]);
-    void _stationOsiedle;
+    const [stationRynek, stationPark, stationGora, , stationMoscice] = await Promise.all([
+        StationModel.create({
+            name: "Tarnów Rynek",
+            lat: 50.0121,
+            lng: 20.9886,
+            elevation: 210,
+            active: true,
+            ownerId: janUser._id,
+            meshId: meshCentrum._id,
+        }),
+        StationModel.create({
+            name: "Park Strzelecki",
+            lat: 50.0185,
+            lng: 20.9921,
+            elevation: 215,
+            active: true,
+            ownerId: janUser._id,
+            meshId: meshCentrum._id,
+        }),
+        StationModel.create({
+            name: "Góra św. Marcina",
+            lat: 49.9928,
+            lng: 21.0036,
+            elevation: 384,
+            active: true,
+            ownerId: annaUser._id,
+            meshId: meshPolnoc._id,
+        }),
+        StationModel.create({
+            name: "Osiedle Zielone",
+            lat: 50.0241,
+            lng: 21.0012,
+            elevation: 228,
+            active: false,
+            ownerId: annaUser._id,
+            meshId: meshPolnoc._id,
+        }),
+        StationModel.create({
+            name: "Mościce - Azoty",
+            lat: 50.0089,
+            lng: 20.9347,
+            elevation: 202,
+            active: true,
+            ownerId: adminUser._id,
+            meshId: meshMoscice._id,
+        }),
+    ]);
 
     console.log("Tworzenie kluczy API...");
     const keySpecs = [
@@ -237,15 +232,15 @@ async function seed(): Promise<void> {
     console.log("  • piotr_zielinski / User123!   (role: user, inactive)");
     console.log(`Meshe: 3 | Stacje: 5 (4 aktywne, 1 nieaktywna) | Odczyty: ${readingsToInsert.length} | Prognozy: 1`);
     console.log("Wygenerowane klucze API (do testów POST /api/readings):");
-    for (const k of createdRawKeys) {
-        console.log(`  • ${k.label}: ${k.apiKey}`);
+    for (const entry of createdRawKeys) {
+        console.log(`  • ${entry.label}: ${entry.apiKey}`);
     }
 
     await mongoose.disconnect();
 }
 
-seed().catch(async (err) => {
-    console.error("Błąd podczas seedowania bazy:", err);
+seed().catch(async (error) => {
+    console.error("Błąd podczas seedowania bazy:", error);
     await mongoose.disconnect();
     process.exit(1);
 });

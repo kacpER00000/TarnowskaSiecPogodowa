@@ -13,9 +13,7 @@ type PopulatedLeanMesh = Omit<IMeshDocument, "ownerId"> & {
     ownerId: PopulatedUserDoc | Types.ObjectId | null;
 };
 
-function isPopulatedUser(
-    value: PopulatedUserDoc | Types.ObjectId | null
-): value is PopulatedUserDoc {
+function isPopulatedUser(value: PopulatedUserDoc | Types.ObjectId | null): value is PopulatedUserDoc {
     return value !== null && !(value instanceof Types.ObjectId) && "login" in value;
 }
 
@@ -79,9 +77,7 @@ export class MongooseMeshRepository implements IMeshRepository {
     }
 
     public async findAll(): Promise<Mesh[]> {
-        const meshes = await MeshModel.find()
-            .populate("ownerId")
-            .lean<PopulatedLeanMesh[]>();
+        const meshes = await MeshModel.find().populate("ownerId").lean<PopulatedLeanMesh[]>();
         return meshes.map((m) => this.mapToModel(m));
     }
 
@@ -89,9 +85,7 @@ export class MongooseMeshRepository implements IMeshRepository {
         if (!isValidObjectId(id)) {
             throw new Error("Sieć mesh nie istnieje.");
         }
-        const mesh = await MeshModel.findById(id)
-            .populate("ownerId")
-            .lean<PopulatedLeanMesh | null>();
+        const mesh = await MeshModel.findById(id).populate("ownerId").lean<PopulatedLeanMesh | null>();
         if (!mesh) {
             throw new Error("Sieć mesh nie istnieje.");
         }
@@ -110,11 +104,7 @@ export class MongooseMeshRepository implements IMeshRepository {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
-        const updatedMesh = await MeshModel.findByIdAndUpdate(
-            id,
-            { $set: data },
-            { new: true }
-        )
+        const updatedMesh = await MeshModel.findByIdAndUpdate(id, { $set: data }, { new: true })
             .populate("ownerId")
             .lean<PopulatedLeanMesh | null>();
 

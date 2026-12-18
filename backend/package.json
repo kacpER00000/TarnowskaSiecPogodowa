@@ -9,7 +9,11 @@
     "start": "node dist/app.js",
     "test": "tsx --test tests/*.test.ts",
     "seed": "tsx src/database/seed.ts",
-    "seed:reset": "tsx src/database/seed.ts --reset"
+    "seed:reset": "tsx src/database/seed.ts --reset",
+    "lint": "eslint src tests",
+    "lint:fix": "eslint src tests --fix",
+    "format": "prettier --write src tests",
+    "format:check": "prettier --check src tests"
   },
   "keywords": [],
   "author": "Kacper Kurek",
@@ -31,13 +35,18 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/mongoose": "^5.11.96",
     "@types/node": "^26.6.6",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "typescript-eslint": "^8.76.0"
   }
 }
