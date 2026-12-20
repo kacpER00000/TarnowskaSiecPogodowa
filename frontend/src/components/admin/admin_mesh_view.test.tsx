@@ -17,6 +17,7 @@ const adminDTO = {
     login: 'admin',
     birthdate: '1998-04-12',
     role: 'admin',
+    active: true,
 };
 
 const userDTO = {
@@ -25,6 +26,7 @@ const userDTO = {
     login: 'test123',
     birthdate: '2004-06-28',
     role: 'user',
+    active: true,
 };
 
 const initialMeshes: MeshDTO[] = [

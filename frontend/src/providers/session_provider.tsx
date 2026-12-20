@@ -22,7 +22,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
         queryFn: async () => {
             try {
                 const data = await usersApi.getLoggedUserInfo();
-                return data || null;
+                return data && data.active ? data : null;
             } catch (error) {
                 if (
                     error instanceof ApiError &&

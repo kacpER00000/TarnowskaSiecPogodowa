@@ -20,6 +20,7 @@ const adminDTO = {
     login: 'admin',
     birthdate: '1998-04-12',
     role: 'admin',
+    active: true,
 };
 
 const otherUserDTO = {
@@ -28,6 +29,7 @@ const otherUserDTO = {
     login: 'janek',
     birthdate: '2002-09-15',
     role: 'user',
+    active: true,
 };
 
 const adminKey: ApiKeyDTO = {

@@ -54,7 +54,8 @@ describe("Navbar component test", () => {
             email: "test@example.com",
             login: "test123",
             birthdate: '2004-06-28',
-            role: 'user'
+            role: 'user',
+            active: true
         });
         
         renderNavbar();
@@ -80,7 +81,8 @@ describe("Navbar component test", () => {
             email: "test@example.com",
             login: "test123",
             birthdate: '2004-06-28',
-            role: 'user'
+            role: 'user',
+            active: true
         });
 
         const logoutSpy = vi.spyOn(authApi, 'logoutUser').mockResolvedValue({
@@ -111,7 +113,8 @@ describe("Navbar component test", () => {
             email: "test@example.com",
             login: "test123",
             birthdate: '2004-06-28',
-            role: 'admin'
+            role: 'admin',
+            active: true
         });
         
         renderNavbar();

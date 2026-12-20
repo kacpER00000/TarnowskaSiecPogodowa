@@ -21,6 +21,7 @@ const userDTO = {
     login: 'test123',
     birthdate: '2004-06-28',
     role: 'user',
+    active: true,
 };
 
 const initialMeshes: MeshDTO[] = [

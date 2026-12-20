@@ -11,6 +11,7 @@ const userDTO = {
     login: 'test123',
     birthdate: '2004-06-28',
     role: 'user',
+    active: true,
 };
 
 const mockReading: ReadingDTO = {
@@ -143,8 +144,16 @@ describe("StationReadingsView component test", () => {
         expect(await screen.findByText(`${mockReading.windGustSpeed} km/h`)).toBeInTheDocument();
         expect(await screen.findByText(`${mockReading.windDirection}° SW`)).toBeInTheDocument();
         expect(await screen.findByText(mockReading.indexUV)).toBeInTheDocument();
-        expect(await screen.findByText(`${mockReading.pm10} ug/m3`)).toBeInTheDocument();
-        expect(await screen.findByText(`${mockReading.pm25} ug/m3`)).toBeInTheDocument();
+        expect(
+            await screen.findByText(
+                (_, el) => el?.tagName === "P" && el.textContent === `${mockReading.pm10} ug/m3`
+            )
+        ).toBeInTheDocument();
+        expect(
+            await screen.findByText(
+                (_, el) => el?.tagName === "P" && el.textContent === `${mockReading.pm25} ug/m3`
+            )
+        ).toBeInTheDocument();
     })
 
     it("should emit join to room signal when entering resource", () => {
@@ -165,8 +174,16 @@ describe("StationReadingsView component test", () => {
         expect(screen.getByText(`${mockNewReading.windGustSpeed} km/h`)).toBeInTheDocument();
         expect(screen.getByText(`${mockNewReading.windDirection}° SW`)).toBeInTheDocument();
         expect(screen.getByText(mockNewReading.indexUV)).toBeInTheDocument();
-        expect(screen.getByText(`${mockNewReading.pm10} ug/m3`)).toBeInTheDocument();
-        expect(screen.getByText(`${mockNewReading.pm25} ug/m3`)).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                (_, el) => el?.tagName === "P" && el.textContent === `${mockNewReading.pm10} ug/m3`
+            )
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                (_, el) => el?.tagName === "P" && el.textContent === `${mockNewReading.pm25} ug/m3`
+            )
+        ).toBeInTheDocument();
     })
 
     it("should emit leave-station on unmount", () => {

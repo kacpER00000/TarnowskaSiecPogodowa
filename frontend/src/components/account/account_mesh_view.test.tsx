@@ -11,7 +11,8 @@ const userDTO = {
     email: "test@example.com",
     login: "test123",
     birthdate: '2004-06-28',
-    role: 'user'
+    role: 'user',
+    active: true,
 };
 
 

@@ -4,7 +4,13 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
 const QueryProvider = ({children}: {children: ReactNode}) => {
     const [queryClient] = useState(() =>
-        new QueryClient()
+        new QueryClient({
+            defaultOptions: {
+                queries: {
+                    refetchOnWindowFocus: false
+                }
+            }
+        })
     )
 
     return(

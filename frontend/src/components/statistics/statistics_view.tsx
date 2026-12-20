@@ -202,7 +202,7 @@ const StatisticsView = () => {
                             {tempQuery.isLoading ? (
                                 <LoadingFallback message="Ładowanie danych..." />
                             ) : historicTemperatures.length === 0 ? (
-                                <p className="text-center text-sm text-gray-500">
+                                <p data-testid="no-readings" className="text-center text-sm text-gray-500">
                                     Brak odczytów w wybranym zakresie dat.
                                 </p>
                             ) : (
@@ -226,7 +226,7 @@ const StatisticsView = () => {
                             {pressureQuery.isLoading ? (
                                 <LoadingFallback message="Ładowanie danych..." />
                             ) : historicPressures.length === 0 ? (
-                                <p className="text-center text-sm text-gray-500">
+                                <p data-testid="no-readings" className="text-center text-sm text-gray-500">
                                     Brak odczytów w wybranym zakresie dat.
                                 </p>
                             ) : (
@@ -250,7 +250,7 @@ const StatisticsView = () => {
                             {humidityQuery.isLoading ? (
                                 <LoadingFallback message="Ładowanie danych..." />
                             ) : historicHumidities.length === 0 ? (
-                                <p className="text-center text-sm text-gray-500">
+                                <p data-testid="no-readings" className="text-center text-sm text-gray-500">
                                     Brak odczytów w wybranym zakresie dat.
                                 </p>
                             ) : (
@@ -274,7 +274,7 @@ const StatisticsView = () => {
                             {pm25Query.isLoading || pm10Query.isLoading ? (
                                 <LoadingFallback message="Ładowanie danych..." />
                             ) : historicAirQuality.length === 0 ? (
-                                <p className="text-center text-sm text-gray-500">
+                                <p data-testid="no-readings" className="text-center text-sm text-gray-500">
                                     Brak odczytów w wybranym zakresie dat.
                                 </p>
                             ) : (
@@ -295,7 +295,7 @@ const StatisticsView = () => {
                             {rainQuery.isLoading ? (
                                 <LoadingFallback message="Ładowanie danych..." />
                             ) : historicRain.length === 0 ? (
-                                <p className="text-center text-sm text-gray-500">
+                                <p data-testid="no-readings" className="text-center text-sm text-gray-500">
                                     Brak odczytów w wybranym zakresie dat.
                                 </p>
                             ) : (
