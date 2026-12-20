@@ -1,21 +1,21 @@
-import type {IMeshRepository, UpdateMesh} from "./mesh.repository.js";
+import type { IMeshRepository, UpdateMeshDTO } from "./mesh.repository.js";
 import type { Mesh } from "../../models/mesh.model.js";
-import type {CreateMeshRequest} from "../../types/types.js";
+import type { CreateMeshRequest } from "../../types/types.js";
 
 export class MockMeshRepository implements IMeshRepository {
-    private static numOfMeshes = 0;
+    private static lastId = 0;
 
     constructor(private meshes: Mesh[] = []) {
-        MockMeshRepository.numOfMeshes = Math.max(MockMeshRepository.numOfMeshes, meshes.length);
+        MockMeshRepository.lastId = Math.max(MockMeshRepository.lastId, meshes.length);
     }
 
-    create(ownerId: string, data: CreateMeshRequest): Promise<Mesh> {
-        MockMeshRepository.numOfMeshes++;
+    public create(ownerId: string, data: CreateMeshRequest): Promise<Mesh> {
+        MockMeshRepository.lastId++;
         const now = new Date();
         const mesh: Mesh = {
-            id: MockMeshRepository.numOfMeshes.toString(),
+            id: MockMeshRepository.lastId.toString(),
             ...data,
-            ownerId: ownerId,
+            ownerId,
             createdAt: now,
             updatedAt: now,
         };
@@ -23,8 +23,8 @@ export class MockMeshRepository implements IMeshRepository {
         return Promise.resolve(mesh);
     }
 
-    delete(ownerId: string | null, id: string): Promise<boolean> {
-        const mesh: Mesh | undefined = this.meshes.find((m) => m.id === id);
+    public delete(ownerId: string | null, id: string): Promise<boolean> {
+        const mesh = this.meshes.find((item) => item.id === id);
         if (!mesh) {
             throw new Error("Sieć mesh nie istnieje.");
         }
@@ -35,20 +35,20 @@ export class MockMeshRepository implements IMeshRepository {
         return Promise.resolve(true);
     }
 
-    findAll(): Promise<Mesh[]> {
+    public findAll(): Promise<Mesh[]> {
         return Promise.resolve(this.meshes);
     }
 
-    findById(id: string): Promise<Mesh> {
-        const mesh = this.meshes.find((m) => m.id === id);
+    public findById(id: string): Promise<Mesh> {
+        const mesh = this.meshes.find((item) => item.id === id);
         if (!mesh) {
             throw new Error("Sieć mesh nie istnieje.");
         }
         return Promise.resolve(mesh);
     }
 
-    update(ownerId: string | null, id: string, data: UpdateMesh): Promise<Mesh> {
-        const mesh = this.meshes.find((m) => m.id === id);
+    public update(ownerId: string | null, id: string, data: UpdateMeshDTO): Promise<Mesh> {
+        const mesh = this.meshes.find((item) => item.id === id);
         if (!mesh) {
             throw new Error("Sieć mesh nie istnieje.");
         }
@@ -60,7 +60,7 @@ export class MockMeshRepository implements IMeshRepository {
             ...data,
             updatedAt: new Date(),
         };
-        this.meshes = this.meshes.map((m) => updatedMesh.id === m.id ? updatedMesh : m);
+        this.meshes = this.meshes.map((item) => (updatedMesh.id === item.id ? updatedMesh : item));
         return Promise.resolve(updatedMesh);
     }
 }

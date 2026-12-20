@@ -9,6 +9,7 @@ import {
     stationsApi,
     usersApi,
     type ApiKeyDTO,
+    type ApiKeyListDTO,
     type StationDTO,
 } from '@/src/api';
 import ApiKeysView from './api_keys_view';
@@ -19,6 +20,7 @@ const adminDTO = {
     login: 'admin',
     birthdate: '1998-04-12',
     role: 'admin',
+    active: true,
 };
 
 const otherUserDTO = {
@@ -27,6 +29,7 @@ const otherUserDTO = {
     login: 'janek',
     birthdate: '2002-09-15',
     role: 'user',
+    active: true,
 };
 
 const adminKey: ApiKeyDTO = {
@@ -48,6 +51,18 @@ const otherUserKey: ApiKeyDTO = {
     revokedAt: null,
     lastUsedAt: '2026-12-01T00:00:00.000Z',
 };
+
+const makeApiKeyList = (
+    apiKeys: ApiKeyDTO[],
+    page = 1,
+    pageCount = 1,
+    last = true
+): ApiKeyListDTO => ({
+    apiKeys,
+    page,
+    pageCount,
+    last,
+});
 
 const allStations: StationDTO[] = [
     {
@@ -107,7 +122,7 @@ describe('Admin ApiKeysView test', () => {
     };
 
     it('should render empty state when there are no api keys', async () => {
-        vi.spyOn(apiKeysApi, 'getApiKeys').mockResolvedValue([]);
+        vi.spyOn(apiKeysApi, 'getApiKeys').mockResolvedValue(makeApiKeyList([]));
 
         renderApiKeysView();
 
@@ -116,8 +131,8 @@ describe('Admin ApiKeysView test', () => {
 
     it('should create new api key and display raw key', async () => {
         vi.spyOn(apiKeysApi, 'getApiKeys')
-            .mockResolvedValueOnce([])
-            .mockResolvedValueOnce([adminKey]);
+            .mockResolvedValueOnce(makeApiKeyList([]))
+            .mockResolvedValueOnce(makeApiKeyList([adminKey]));
         const createKeySpy = vi.spyOn(apiKeysApi, 'createApiKey').mockResolvedValue({
             ...adminKey,
             apiKey: 'raw-admin-api-key-999',
@@ -138,7 +153,7 @@ describe('Admin ApiKeysView test', () => {
     });
 
     it('should show error alert when creating api key fails', async () => {
-        vi.spyOn(apiKeysApi, 'getApiKeys').mockResolvedValue([]);
+        vi.spyOn(apiKeysApi, 'getApiKeys').mockResolvedValue(makeApiKeyList([]));
         vi.spyOn(apiKeysApi, 'createApiKey').mockRejectedValue(
             new ApiError(500, 'Błąd serwera przy generowaniu klucza')
         );
@@ -159,8 +174,8 @@ describe('Admin ApiKeysView test', () => {
             stationId: 'station-1',
         };
         vi.spyOn(apiKeysApi, 'getApiKeys')
-            .mockResolvedValueOnce([adminKey])
-            .mockResolvedValueOnce([assignedKey]);
+            .mockResolvedValueOnce(makeApiKeyList([adminKey]))
+            .mockResolvedValueOnce(makeApiKeyList([assignedKey]));
         const assignSpy = vi.spyOn(apiKeysApi, 'assignApiKey').mockResolvedValue(assignedKey);
 
         const user = userEvent.setup();
@@ -194,9 +209,9 @@ describe('Admin ApiKeysView test', () => {
             revokedAt: '2026-12-18T12:00:00.000Z',
         };
         vi.spyOn(apiKeysApi, 'getApiKeys')
-            .mockResolvedValueOnce([otherUserKey])
-            .mockResolvedValueOnce([revokedKey]);
-        const revokeSpy = vi.spyOn(apiKeysApi, 'revokeApiKey').mockResolvedValue(revokedKey);
+            .mockResolvedValueOnce(makeApiKeyList([otherUserKey]))
+            .mockResolvedValueOnce(makeApiKeyList([revokedKey]));
+        const revokeSpy = vi.spyOn(apiKeysApi, 'revokeApiKey').mockResolvedValue(undefined);
 
         const user = userEvent.setup();
         renderApiKeysView();
@@ -214,6 +229,28 @@ describe('Admin ApiKeysView test', () => {
         await waitFor(() => {
             expect(
                 screen.queryByRole('button', { name: /dezaktywuj klucz/i })
+            ).not.toBeInTheDocument();
+        });
+    });
+
+    it('should load more api keys when clicking Załaduj więcej button', async () => {
+        const getApiKeysSpy = vi
+            .spyOn(apiKeysApi, 'getApiKeys')
+            .mockResolvedValueOnce(makeApiKeyList([adminKey], 1, 2, false))
+            .mockResolvedValueOnce(makeApiKeyList([otherUserKey], 2, 2, true));
+
+        const user = userEvent.setup();
+        renderApiKeysView();
+
+        expect(await screen.findByText('Klucz #key001')).toBeInTheDocument();
+        const loadMoreButton = screen.getByRole('button', { name: /załaduj więcej/i });
+        await user.click(loadMoreButton);
+
+        expect(await screen.findByText('Klucz #key002')).toBeInTheDocument();
+        expect(getApiKeysSpy).toHaveBeenCalledWith({ page: 2 });
+        await waitFor(() => {
+            expect(
+                screen.queryByRole('button', { name: /załaduj więcej/i })
             ).not.toBeInTheDocument();
         });
     });

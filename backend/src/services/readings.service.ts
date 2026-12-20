@@ -1,6 +1,6 @@
 import type { IReadingRepository } from "../repositories/reading/readings.repository.js";
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
-import {type AddReadingRequest, type ChartDataPointDTO, MetricType, type ReadingDTO} from "../types/types.js";
+import { type AddReadingRequest, type ChartDataPointDTO, MetricType, type ReadingDTO } from "../types/types.js";
 import type { Reading } from "../models/readings.model.js";
 import { getIO } from "../socket.js";
 
@@ -11,16 +11,16 @@ interface MonthlyWeatherLimits {
 }
 
 const MONTHLY_LIMITS: Record<number, MonthlyWeatherLimits> = {
-    0:  { minTemp: -35, maxTemp: 18, maxUV: 3 },
-    1:  { minTemp: -35, maxTemp: 22, maxUV: 4 },
-    2:  { minTemp: -25, maxTemp: 27, maxUV: 6 },
-    3:  { minTemp: -15, maxTemp: 32, maxUV: 8 },
-    4:  { minTemp: -5,  maxTemp: 36, maxUV: 10 },
-    5:  { minTemp: 0,   maxTemp: 40, maxUV: 11 },
-    6:  { minTemp: 3,   maxTemp: 42, maxUV: 11 },
-    7:  { minTemp: 2,   maxTemp: 42, maxUV: 10 },
-    8:  { minTemp: -5,  maxTemp: 36, maxUV: 8 },
-    9:  { minTemp: -15, maxTemp: 29, maxUV: 5 },
+    0: { minTemp: -35, maxTemp: 18, maxUV: 3 },
+    1: { minTemp: -35, maxTemp: 22, maxUV: 4 },
+    2: { minTemp: -25, maxTemp: 27, maxUV: 6 },
+    3: { minTemp: -15, maxTemp: 32, maxUV: 8 },
+    4: { minTemp: -5, maxTemp: 36, maxUV: 10 },
+    5: { minTemp: 0, maxTemp: 40, maxUV: 11 },
+    6: { minTemp: 3, maxTemp: 42, maxUV: 11 },
+    7: { minTemp: 2, maxTemp: 42, maxUV: 10 },
+    8: { minTemp: -5, maxTemp: 36, maxUV: 8 },
+    9: { minTemp: -15, maxTemp: 29, maxUV: 5 },
     10: { minTemp: -25, maxTemp: 24, maxUV: 3 },
     11: { minTemp: -35, maxTemp: 18, maxUV: 2 },
 };
@@ -86,7 +86,9 @@ export class ReadingService {
         }
 
         if (data.dewPoint < limits.minTemp - 15 || data.dewPoint > data.temperature) {
-            throw new Error("Punkt rosy nie może być wyższy niż aktualna temperatura ani poniżej realistycznego minimum.");
+            throw new Error(
+                "Punkt rosy nie może być wyższy niż aktualna temperatura ani poniżej realistycznego minimum."
+            );
         }
 
         if (data.windCurrentSpeed < 0 || data.windCurrentSpeed > 150) {
@@ -94,7 +96,9 @@ export class ReadingService {
         }
 
         if (data.windGustSpeed < 0 || data.windGustSpeed > 200 || data.windGustSpeed < data.windCurrentSpeed) {
-            throw new Error("Prędkość porywów wiatru musi być nieujemna, wynosić maksymalnie 200 m/s i być nie mniejsza niż aktualna prędkość wiatru.");
+            throw new Error(
+                "Prędkość porywów wiatru musi być nieujemna, wynosić maksymalnie 200 m/s i być nie mniejsza niż aktualna prędkość wiatru."
+            );
         }
 
         if (data.windDirection < 0 || data.windDirection > 360) {
@@ -115,64 +119,49 @@ export class ReadingService {
     }
 
     public async create(stationId: string, addReadingRequest: AddReadingRequest): Promise<ReadingDTO> {
-        try {
-            const station = await this.stationRepository.findById(stationId);
-            if(!station.active) {
-                throw new Error("Nie można dodać odczytu do nieaktywnej stacji.");
-            }
-            this.validateReadingData(addReadingRequest);
-            const reading = await this.readingRepository.create(stationId, addReadingRequest);
-            const readingDTO = this.mapToDTO(reading);
-            getIO()?.to(`station:${station.id}`).emit("reading", readingDTO);
-            return readingDTO;
-        } catch (error) {
-            throw error;
+        const station = await this.stationRepository.findById(stationId);
+        if (!station.active) {
+            throw new Error("Nie można dodać odczytu do nieaktywnej stacji.");
         }
+        this.validateReadingData(addReadingRequest);
+        const reading = await this.readingRepository.create(stationId, addReadingRequest);
+        const readingDTO = this.mapToDTO(reading);
+        getIO()?.to(`station:${station.id}`).emit("reading", readingDTO);
+        return readingDTO;
     }
 
     public async getByStationId(stationId: string): Promise<ReadingDTO[]> {
-        try {
-            await this.stationRepository.findById(stationId);
-            const readings = await this.readingRepository.findByStationId(stationId);
-            return readings.map((reading) => this.mapToDTO(reading));
-        } catch (error) {
-            throw error;
-        }
+        await this.stationRepository.findById(stationId);
+        const readings = await this.readingRepository.findByStationId(stationId);
+        return readings.map((reading) => this.mapToDTO(reading));
     }
 
-    public async getLatestByStationId(stationId: string, hours: number = 1): Promise<ReadingDTO[]> {
-        try {
-            await this.stationRepository.findById(stationId);
-            if (hours <= 0) {
-                throw new Error("Liczba godzin musi być większa niż 0.");
-            }
-            const readings = await this.readingRepository.findLatestByStationId(stationId, hours);
-            return readings.map((reading) => this.mapToDTO(reading));
-        } catch (error) {
-            throw error;
+    public async getLatestByStationId(stationId: string, hours = 1): Promise<ReadingDTO[]> {
+        await this.stationRepository.findById(stationId);
+        if (hours <= 0) {
+            throw new Error("Liczba godzin musi być większa niż 0.");
         }
+        const readings = await this.readingRepository.findLatestByStationId(stationId, hours);
+        return readings.map((reading) => this.mapToDTO(reading));
     }
 
     public async getLatestReadingByStationId(stationId: string): Promise<ReadingDTO | null> {
-        try {
-            await this.stationRepository.findById(stationId);
-            const reading = await this.readingRepository.findLatestReadingByStationId(stationId);
-            return reading ? this.mapToDTO(reading) : null;
-        } catch (error) {
-            throw error;
-        }
+        await this.stationRepository.findById(stationId);
+        const reading = await this.readingRepository.findLatestReadingByStationId(stationId);
+        return reading ? this.mapToDTO(reading) : null;
     }
 
-    public async getMetricByStationIdAndDatesBetween(stationId: string, metric: MetricType, startDate: Date, endDate?: Date): Promise<ChartDataPointDTO[]> {
-        try {
-            await this.stationRepository.findById(stationId);
-            const effectiveEndDate = endDate ?? new Date();
-            if (startDate > effectiveEndDate) {
-                throw new Error("Data początkowa nie może być późniejsza niż data końcowa.");
-            }
-            return await this.readingRepository.findMetricByStationIdAndDatesBetween(stationId, metric, startDate, endDate);
-        } catch (error) {
-            throw error;
+    public async getMetricByStationIdAndDatesBetween(
+        stationId: string,
+        metric: MetricType,
+        startDate: Date,
+        endDate?: Date
+    ): Promise<ChartDataPointDTO[]> {
+        await this.stationRepository.findById(stationId);
+        const effectiveEndDate = endDate ?? new Date();
+        if (startDate > effectiveEndDate) {
+            throw new Error("Data początkowa nie może być późniejsza niż data końcowa.");
         }
+        return await this.readingRepository.findMetricByStationIdAndDatesBetween(stationId, metric, startDate, endDate);
     }
 }

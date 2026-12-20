@@ -1,26 +1,19 @@
 import type { IReadingRepository } from "./readings.repository.js";
 import type { Reading } from "../../models/readings.model.js";
 import { sub } from "date-fns";
-import {
-    type AddReadingRequest,
-    type ChartDataPointDTO,
-    MetricType,
-} from "../../types/types.js";
+import { type AddReadingRequest, type ChartDataPointDTO, MetricType } from "../../types/types.js";
 
 export class MockReadingRepository implements IReadingRepository {
-    private static numOfReadings = 0;
+    private static lastId = 0;
 
     constructor(private readings: Reading[] = []) {
-        MockReadingRepository.numOfReadings = Math.max(
-            MockReadingRepository.numOfReadings,
-            readings.length
-        );
+        MockReadingRepository.lastId = Math.max(MockReadingRepository.lastId, readings.length);
     }
 
-    create(stationId: string, data: AddReadingRequest): Promise<Reading> {
-        MockReadingRepository.numOfReadings++;
+    public create(stationId: string, data: AddReadingRequest): Promise<Reading> {
+        MockReadingRepository.lastId++;
         const reading: Reading = {
-            id: MockReadingRepository.numOfReadings.toString(),
+            id: MockReadingRepository.lastId.toString(),
             stationId,
             ...data,
             createdAt: new Date(),
@@ -29,59 +22,55 @@ export class MockReadingRepository implements IReadingRepository {
         return Promise.resolve(reading);
     }
 
-    findAll(): Promise<Reading[]> {
-        const sorted = [...this.readings].sort(
-            (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-        );
+    public findAll(): Promise<Reading[]> {
+        const sorted = [...this.readings].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         return Promise.resolve(sorted);
     }
 
-    findByStationId(stationId: string): Promise<Reading[]> {
+    public findByStationId(stationId: string): Promise<Reading[]> {
         const readings = this.readings
-            .filter((r) => r.stationId === stationId)
+            .filter((reading) => reading.stationId === stationId)
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         return Promise.resolve(readings);
     }
 
-    findLatestByStationId(stationId: string, hours: number): Promise<Reading[]> {
+    public findLatestByStationId(stationId: string, hours: number): Promise<Reading[]> {
         const endDate = new Date();
         const startDate = sub(endDate, { hours });
         const latestReadings = this.readings
             .filter(
-                (r) =>
-                    r.stationId === stationId &&
-                    r.createdAt > startDate &&
-                    r.createdAt <= endDate
+                (reading) =>
+                    reading.stationId === stationId && reading.createdAt > startDate && reading.createdAt <= endDate
             )
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         return Promise.resolve(latestReadings);
     }
 
-    findLatestReadingByStationId(stationId: string): Promise<Reading | null> {
+    public findLatestReadingByStationId(stationId: string): Promise<Reading | null> {
         const latest = this.readings
-            .filter((r) => r.stationId === stationId)
+            .filter((reading) => reading.stationId === stationId)
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
         return Promise.resolve(latest ?? null);
     }
 
-    findMetricByStationIdAndDatesBetween(
+    public findMetricByStationIdAndDatesBetween(
         stationId: string,
         metric: MetricType,
         startDate: Date,
-        end?: Date
+        endDate?: Date
     ): Promise<ChartDataPointDTO[]> {
-        const endDate = end ?? new Date();
+        const effectiveEndDate = endDate ?? new Date();
         const dataPoints: ChartDataPointDTO[] = this.readings
             .filter(
-                (r) =>
-                    r.stationId === stationId &&
-                    r.createdAt > startDate &&
-                    r.createdAt <= endDate
+                (reading) =>
+                    reading.stationId === stationId &&
+                    reading.createdAt > startDate &&
+                    reading.createdAt <= effectiveEndDate
             )
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-            .map((r) => ({
-                createdAt: r.createdAt,
-                value: r[metric],
+            .map((reading) => ({
+                createdAt: reading.createdAt,
+                value: reading[metric],
             }));
         return Promise.resolve(dataPoints);
     }

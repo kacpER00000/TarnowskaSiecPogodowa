@@ -1,10 +1,10 @@
-import 'express'
-import type { JwtPayload } from './types.ts'
+import "express";
+import type { JwtPayload } from "./types.js";
 
 declare global {
     namespace Express {
         interface Request {
-            access_token?: JwtPayload
+            accessToken?: JwtPayload;
         }
     }
 }

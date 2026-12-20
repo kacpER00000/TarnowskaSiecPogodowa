@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import QueryProvider from '@/src/providers/query_provider';
-import { meshesApi, stationsApi, type MeshDTO, type StationDTO } from '@/src/api';
+import {
+    meshesApi,
+    stationsApi,
+    type MeshDTO,
+    type MeshListDTO,
+    type StationDTO,
+} from '@/src/api';
 import AdminMeshView from './admin_mesh_view';
 
 const adminDTO = {
@@ -11,6 +17,7 @@ const adminDTO = {
     login: 'admin',
     birthdate: '1998-04-12',
     role: 'admin',
+    active: true,
 };
 
 const userDTO = {
@@ -19,6 +26,7 @@ const userDTO = {
     login: 'test123',
     birthdate: '2004-06-28',
     role: 'user',
+    active: true,
 };
 
 const initialMeshes: MeshDTO[] = [
@@ -42,6 +50,18 @@ const initialMeshes: MeshDTO[] = [
     },
 ];
 
+const makeMeshList = (
+    meshes: MeshDTO[],
+    page = 1,
+    pageCount = 1,
+    last = true
+): MeshListDTO => ({
+    meshes,
+    page,
+    pageCount,
+    last,
+});
+
 describe('AdminMeshView test', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -62,7 +82,9 @@ describe('AdminMeshView test', () => {
     };
 
     it('should render all meshes regardless of owner', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(initialMeshes)
+        );
 
         renderAdminMeshView();
 
@@ -70,7 +92,9 @@ describe('AdminMeshView test', () => {
     });
 
     it('should expand MeshCard', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(initialMeshes)
+        );
 
         const user = userEvent.setup();
         renderAdminMeshView();
@@ -91,12 +115,14 @@ describe('AdminMeshView test', () => {
             owner: userDTO,
         };
 
-        vi.spyOn(meshesApi, 'getMeshes')
-            .mockResolvedValueOnce(initialMeshes)
-            .mockResolvedValueOnce([
-                ...initialMeshes.filter((m) => m.id !== '2'),
-                editedMesh,
-            ]);
+        vi.spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValueOnce(makeMeshList(initialMeshes))
+            .mockResolvedValueOnce(
+                makeMeshList([
+                    ...initialMeshes.filter((m) => m.id !== '2'),
+                    editedMesh,
+                ])
+            );
         const updateMeshSpy = vi
             .spyOn(meshesApi, 'updateMesh')
             .mockResolvedValue(editedMesh);
@@ -128,9 +154,11 @@ describe('AdminMeshView test', () => {
     });
 
     it('should delete Mesh', async () => {
-        vi.spyOn(meshesApi, 'getMeshes')
-            .mockResolvedValueOnce(initialMeshes)
-            .mockResolvedValueOnce(initialMeshes.filter((m) => m.id !== '2'));
+        vi.spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValueOnce(makeMeshList(initialMeshes))
+            .mockResolvedValueOnce(
+                makeMeshList(initialMeshes.filter((m) => m.id !== '2'))
+            );
         const deleteMeshSpy = vi
             .spyOn(meshesApi, 'deleteMesh')
             .mockResolvedValue(undefined);
@@ -180,7 +208,9 @@ describe('AdminMeshView test', () => {
             },
         ];
 
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(initialMeshes)
+        );
         vi.spyOn(stationsApi, 'getStations')
             .mockResolvedValueOnce(meshStations)
             .mockResolvedValueOnce([]);
@@ -212,7 +242,9 @@ describe('AdminMeshView test', () => {
     });
 
     it('should show validation error in add mesh dialog', async () => {
-        vi.spyOn(meshesApi, 'getMeshes').mockResolvedValue(initialMeshes);
+        vi.spyOn(meshesApi, 'getMeshesPaginated').mockResolvedValue(
+            makeMeshList(initialMeshes)
+        );
 
         const user = userEvent.setup();
         renderAdminMeshView();
@@ -236,9 +268,9 @@ describe('AdminMeshView test', () => {
         const createMeshSpy = vi
             .spyOn(meshesApi, 'createMesh')
             .mockResolvedValue(newMesh);
-        vi.spyOn(meshesApi, 'getMeshes')
-            .mockResolvedValueOnce(initialMeshes)
-            .mockResolvedValueOnce([...initialMeshes, newMesh]);
+        vi.spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValueOnce(makeMeshList(initialMeshes))
+            .mockResolvedValueOnce(makeMeshList([...initialMeshes, newMesh]));
 
         const user = userEvent.setup();
         renderAdminMeshView();
@@ -265,8 +297,8 @@ describe('AdminMeshView test', () => {
 
     it('should filter meshes using search input', async () => {
         const getMeshesSpy = vi
-            .spyOn(meshesApi, 'getMeshes')
-            .mockResolvedValue(initialMeshes);
+            .spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValue(makeMeshList(initialMeshes));
 
         const user = userEvent.setup();
         renderAdminMeshView();
@@ -280,8 +312,40 @@ describe('AdminMeshView test', () => {
 
         await waitFor(() => {
             expect(getMeshesSpy).toHaveBeenCalledWith({
+                page: 1,
                 search: 'Moscice',
             });
+        });
+    });
+
+    it('should load more meshes when clicking Załaduj więcej button', async () => {
+        const secondPageMesh: MeshDTO = {
+            id: '4',
+            name: 'Tarnow Klikowa',
+            description: 'Sensors in Klikowa',
+            owner: adminDTO,
+        };
+        const getMeshesSpy = vi
+            .spyOn(meshesApi, 'getMeshesPaginated')
+            .mockResolvedValueOnce(makeMeshList(initialMeshes, 1, 2, false))
+            .mockResolvedValueOnce(makeMeshList([secondPageMesh], 2, 2, true));
+
+        const user = userEvent.setup();
+        renderAdminMeshView();
+
+        expect(await screen.findByText('Tarnow Centrum')).toBeInTheDocument();
+        const loadMoreButton = screen.getByRole('button', { name: /załaduj więcej/i });
+        await user.click(loadMoreButton);
+
+        expect(await screen.findByText('Tarnow Klikowa')).toBeInTheDocument();
+        expect(getMeshesSpy).toHaveBeenCalledWith({
+            page: 2,
+            search: undefined,
+        });
+        await waitFor(() => {
+            expect(
+                screen.queryByRole('button', { name: /załaduj więcej/i })
+            ).not.toBeInTheDocument();
         });
     });
 });

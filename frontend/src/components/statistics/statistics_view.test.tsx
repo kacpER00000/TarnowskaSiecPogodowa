@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, act } from '@testing-library/react';
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import QueryProvider from '@/src/providers/query_provider';
 import { SessionProvider } from '@/src/providers/session_provider';
@@ -12,6 +12,7 @@ const userDTO = {
     login: 'test123',
     birthdate: '2004-06-28',
     role: 'user',
+    active: true,
 };
 
 const initialStations: StationDTO[] = [

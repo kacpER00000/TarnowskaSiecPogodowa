@@ -107,7 +107,10 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
             : null);
 
     return (
-        <div data-testid="mesh-card" className="w-full rounded-xl bg-[#264D92] text-white">
+        <div
+            data-testid="mesh-card"
+            className="w-full rounded-xl bg-[#264D92] text-white"
+        >
             <div className="flex flex-col">
                 <div
                     onClick={() => setExpanded((prev) => !prev)}
@@ -143,10 +146,15 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
                         <div className="w-1/2 max-w-lg px-6 py-4">
                             <div className="flex flex-col gap-3">
                                 <div className="flex flex-col gap-1">
-                                    <label htmlFor="name" className="text-sm font-medium">Nazwa</label>
+                                    <label
+                                        htmlFor={`mesh-name-${mesh.id}`}
+                                        className="text-sm font-medium"
+                                    >
+                                        Nazwa
+                                    </label>
                                     <div className="px-3 py-2 bg-white text-black rounded-lg">
                                         <Input
-                                            id="name"
+                                            id={`mesh-name-${mesh.id}`}
                                             value={name}
                                             disabled={isPending}
                                             onChange={(e) =>
@@ -157,10 +165,15 @@ const MeshCard = ({ mesh, stations = [], ownerName }: MeshCardProps) => {
                                     </div>
                                 </div>
                                 <div className="flex flex-col gap-1">
-                                    <label htmlFor="description" className="text-sm font-medium">Opis</label>
+                                    <label
+                                        htmlFor={`mesh-description-${mesh.id}`}
+                                        className="text-sm font-medium"
+                                    >
+                                        Opis
+                                    </label>
                                     <div className="p-2 bg-white text-black rounded-lg">
                                         <Textarea
-                                            id="description"
+                                            id={`mesh-description-${mesh.id}`}
                                             value={description}
                                             disabled={isPending}
                                             onChange={(e) =>

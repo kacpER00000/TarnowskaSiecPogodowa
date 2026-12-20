@@ -1,10 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, act } from '@testing-library/react';
-import { userEvent } from '@testing-library/user-event';
+import { render, screen, cleanup, act } from '@testing-library/react';
 import QueryProvider from '@/src/providers/query_provider';
 import { SessionProvider } from '@/src/providers/session_provider';
-import { useRouter } from 'next/router';
-import { refresh } from 'next/cache';
 import { StationDTO } from '@/src/api/types/stations';
 import { stationsApi, usersApi } from '@/src/api';
 import StationMap from './station_map';
@@ -16,6 +13,7 @@ const userDTO = {
     login: 'test123',
     birthdate: '2004-06-28',
     role: 'user',
+    active: true,
 };
 
 const initialStations: StationDTO[] = [
@@ -114,6 +112,7 @@ describe("Station map component test", () => {
             };
         });
         renderStationMap();
+        await screen.findByText("Wybierz stacje, aby uzyskać informacje na jej temat.");
         act(() => {
             triggerMarkerClick?.('station-1');
         });

@@ -1,8 +1,8 @@
-import 'dotenv/config';
+import "dotenv/config";
 
-export const dbConfig =  {
+export const dbConfig = {
     uri: process.env.MONGODB_URI || "mongodb://localhost:27017/weather-db",
     options: {
-        serverSelectionTimeoutMS: 5000
-    }
-}
+        serverSelectionTimeoutMS: 5000,
+    },
+};

@@ -59,7 +59,10 @@ const AddMeshDialog = () => {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger render={
-                <Button data-testid="open-mesh" className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0">
+                <Button
+                    data-testid="open-mesh"
+                    className="bg-[#264D92] hover:bg-[#20407a] text-white text-xs font-medium px-5 py-2 rounded-lg cursor-pointer duration-200 shrink-0"
+                >
                     Dodaj mesh
                 </Button>
             } />
@@ -78,7 +81,7 @@ const AddMeshDialog = () => {
                             <Textarea value={description} onChange={(e) => setDescription(e.target.value)} id="description-1" name="description" />
                         </Field>
                     </FieldGroup>
-                    {validationError && <p data-testid='validation-error' className="text-red-700">{validationError}</p>}
+                    {validationError && <p data-testid="validation-error" className="text-red-700">{validationError}</p>}
                     <DialogFooter>
                         <Button
                             type="submit"

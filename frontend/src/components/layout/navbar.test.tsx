@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, cleanup } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import QueryProvider from '@/src/providers/query_provider';
-import { API_BASE_URL, ApiError, authApi, usersApi } from '@/src/api';
-import { refresh } from 'next/cache';
+import { ApiError, authApi, usersApi } from '@/src/api';
 import { SessionProvider } from '@/src/providers/session_provider';
 import Navbar from './navbar';
-import { useRouter } from 'next/router';
 
 const mockPush = vi.fn();
 
@@ -56,7 +54,8 @@ describe("Navbar component test", () => {
             email: "test@example.com",
             login: "test123",
             birthdate: '2004-06-28',
-            role: 'user'
+            role: 'user',
+            active: true
         });
         
         renderNavbar();
@@ -82,7 +81,8 @@ describe("Navbar component test", () => {
             email: "test@example.com",
             login: "test123",
             birthdate: '2004-06-28',
-            role: 'user'
+            role: 'user',
+            active: true
         });
 
         const logoutSpy = vi.spyOn(authApi, 'logoutUser').mockResolvedValue({
@@ -108,13 +108,13 @@ describe("Navbar component test", () => {
 
 
     it("should shows admin panel and expander when admin logged", async () => {
-        const user = userEvent.setup();
         vi.spyOn(usersApi, 'getLoggedUserInfo').mockResolvedValue({
             userId: "1",
             email: "test@example.com",
             login: "test123",
             birthdate: '2004-06-28',
-            role: 'admin'
+            role: 'admin',
+            active: true
         });
         
         renderNavbar();

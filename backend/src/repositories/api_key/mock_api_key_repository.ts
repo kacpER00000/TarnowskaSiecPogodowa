@@ -1,15 +1,15 @@
 import type { IApiKeyRepository, UpdateApiKeyDTO } from "./api_keys.repository.js";
 import type { ApiKey } from "../../models/api_keys.model.js";
-import {generateApiKey} from "../../utils/generate_api_key.js";
-import {compare, genSalt, hash} from "bcryptjs";
-import type {CreateApiKeyRequest, FirstApiKey} from "../../types/types.js";
-import {add} from "date-fns";
+import { generateApiKey } from "../../utils/generate_api_key.js";
+import { compare, genSalt, hash } from "bcryptjs";
+import type { FirstApiKey } from "../../types/types.js";
+import { add } from "date-fns";
 
 export class MockApiKeyRepository implements IApiKeyRepository {
-    private static numOfApiKeys = 0;
+    private static lastId = 0;
 
     constructor(private apiKeys: ApiKey[] = []) {
-        MockApiKeyRepository.numOfApiKeys = Math.max(MockApiKeyRepository.numOfApiKeys, apiKeys.length);
+        MockApiKeyRepository.lastId = Math.max(MockApiKeyRepository.lastId, apiKeys.length);
     }
 
     public async create(ownerId: string): Promise<FirstApiKey> {
@@ -17,24 +17,22 @@ export class MockApiKeyRepository implements IApiKeyRepository {
         const salt = await genSalt(10);
         const hashedApiKey = await hash(apiKey, salt);
 
-        MockApiKeyRepository.numOfApiKeys++;
+        MockApiKeyRepository.lastId++;
         const apiKeyEntry: ApiKey = {
-            id: MockApiKeyRepository.numOfApiKeys.toString(),
+            id: MockApiKeyRepository.lastId.toString(),
             keyHash: hashedApiKey,
             stationId: null,
             userId: ownerId,
             createdAt: new Date(),
-            expiresAt: add(new Date(), {
-                months: 3
-            }),
+            expiresAt: add(new Date(), { months: 3 }),
             revokedAt: null,
             lastUsedAt: new Date(),
         };
         this.apiKeys.push(apiKeyEntry);
-        return Promise.resolve({...apiKeyEntry, apiKey});
+        return Promise.resolve({ ...apiKeyEntry, apiKey });
     }
 
-    delete(ownerId: string, id: string): Promise<boolean> {
+    public delete(ownerId: string, id: string): Promise<boolean> {
         const apiKeyEntry = this.apiKeys.find((entry) => entry.id === id);
         if (!apiKeyEntry) {
             throw new Error("Nie znaleziono klucza API.");
@@ -43,11 +41,11 @@ export class MockApiKeyRepository implements IApiKeyRepository {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
         const revokedApiKeyEntry = { ...apiKeyEntry, revokedAt: new Date(), stationId: null };
-        this.apiKeys = this.apiKeys.map((entry) => entry.id === revokedApiKeyEntry.id ? revokedApiKeyEntry : entry);
+        this.apiKeys = this.apiKeys.map((entry) => (entry.id === revokedApiKeyEntry.id ? revokedApiKeyEntry : entry));
         return Promise.resolve(true);
     }
 
-    hardDelete(id: string): Promise<boolean> {
+    public hardDelete(id: string): Promise<boolean> {
         const index = this.apiKeys.findIndex((entry) => entry.id === id);
         if (index === -1) {
             return Promise.resolve(false);
@@ -56,44 +54,44 @@ export class MockApiKeyRepository implements IApiKeyRepository {
         return Promise.resolve(true);
     }
 
-    findAll(): Promise<ApiKey[]> {
+    public findAll(): Promise<ApiKey[]> {
         return Promise.resolve(this.apiKeys);
     }
 
-    findById(id: string): Promise<ApiKey> {
-        const apiKey = this.apiKeys.find((k) => k.id === id);
+    public findById(id: string): Promise<ApiKey> {
+        const apiKey = this.apiKeys.find((entry) => entry.id === id);
         if (!apiKey) {
             throw new Error("Nie znaleziono klucza API.");
         }
         return Promise.resolve(apiKey);
     }
 
-    async findByApiKey(apiKey: string): Promise<ApiKey> {
-        for (const k of this.apiKeys) {
-            const isMatch = await compare(apiKey, k.keyHash);
+    public async findByApiKey(apiKey: string): Promise<ApiKey> {
+        for (const entry of this.apiKeys) {
+            const isMatch = await compare(apiKey, entry.keyHash);
             if (isMatch) {
-                return k;
+                return entry;
             }
         }
         throw new Error("Api key not found");
     }
 
-    findByStationId(stationId: string): Promise<ApiKey[]> {
-        const apiKeys = this.apiKeys.filter((k) => k.stationId === stationId);
+    public findByStationId(stationId: string): Promise<ApiKey[]> {
+        const apiKeys = this.apiKeys.filter((entry) => entry.stationId === stationId);
         return Promise.resolve(apiKeys);
     }
 
-    findByUserId(userId: string): Promise<ApiKey[]> {
-        const apiKeys = this.apiKeys.filter((k) => k.userId === userId);
+    public findByUserId(userId: string): Promise<ApiKey[]> {
+        const apiKeys = this.apiKeys.filter((entry) => entry.userId === userId);
         return Promise.resolve(apiKeys);
     }
 
-    update(ownerId: string, id: string, data: UpdateApiKeyDTO): Promise<ApiKey> {
-        const apiKey = this.apiKeys.find((k) => k.id === id);
+    public update(ownerId: string, id: string, data: UpdateApiKeyDTO): Promise<ApiKey> {
+        const apiKey = this.apiKeys.find((entry) => entry.id === id);
         if (!apiKey) {
             throw new Error("Nie znaleziono klucza API.");
         }
-        if(apiKey.userId !== ownerId) {
+        if (apiKey.userId !== ownerId) {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
@@ -101,7 +99,7 @@ export class MockApiKeyRepository implements IApiKeyRepository {
             ...apiKey,
             ...data,
         };
-        this.apiKeys = this.apiKeys.map((k) => updatedApiKey.id === k.id ? updatedApiKey : k);
+        this.apiKeys = this.apiKeys.map((entry) => (updatedApiKey.id === entry.id ? updatedApiKey : entry));
         return Promise.resolve(updatedApiKey);
     }
 }

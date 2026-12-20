@@ -1,10 +1,10 @@
-import type {IForecastRepository} from "./forecasts.repository.js";
-import type {WeatherPrediction} from "../../predictor/weather_predictor.js";
-import type {Forecast} from "../../models/forecasts.model.js";
-import {ForecastModel, type IForecastDocument} from "../../schemas/forecasts.schema.js";
+import type { IForecastRepository } from "./forecasts.repository.js";
+import type { WeatherPrediction } from "../../predictor/weather_predictor.js";
+import type { Forecast } from "../../models/forecasts.model.js";
+import { ForecastModel, type IForecastDocument } from "../../schemas/forecasts.schema.js";
 import type { Types } from "mongoose";
 
-type LeanForecast = IForecastDocument & { _id: Types.ObjectId }
+type LeanForecast = IForecastDocument & { _id: Types.ObjectId };
 
 export class MongooseForecastRepository implements IForecastRepository {
     private mapToModel(doc: LeanForecast): Forecast {
@@ -26,19 +26,19 @@ export class MongooseForecastRepository implements IForecastRepository {
         return this.mapToModel(createdForecast.toObject());
     }
 
-    public async findByDatesBetween(startDate: Date, end?: Date): Promise<Forecast[]> {
-        const endDate = end ?? new Date();
+    public async findByDatesBetween(startDate: Date, endDate?: Date): Promise<Forecast[]> {
+        const effectiveEndDate = endDate ?? new Date();
         const forecasts = await ForecastModel.find({
-            createdAt: { $gte: startDate, $lte: endDate },
-        }).sort({ createdAt: -1 }).lean<LeanForecast[]>();
+            createdAt: { $gte: startDate, $lte: effectiveEndDate },
+        })
+            .sort({ createdAt: -1 })
+            .lean<LeanForecast[]>();
 
-        return forecasts.map((f) => this.mapToModel(f));
+        return forecasts.map((forecast) => this.mapToModel(forecast));
     }
 
     public async findLatest(): Promise<Forecast | null> {
-        const latestForecast = await ForecastModel.findOne()
-            .sort({ createdAt: -1 })
-            .lean<LeanForecast | null>();
+        const latestForecast = await ForecastModel.findOne().sort({ createdAt: -1 }).lean<LeanForecast | null>();
 
         if (!latestForecast) {
             return null;

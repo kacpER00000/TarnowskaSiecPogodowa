@@ -1,7 +1,7 @@
-import type { Mesh } from '../../models/mesh.model.js';
-import type {CreateMeshRequest, UpdateMeshRequest} from "../../types/types.js";
+import type { Mesh } from "../../models/mesh.model.js";
+import type { CreateMeshRequest, UpdateMeshRequest } from "../../types/types.js";
 
-export type UpdateMesh = Partial<Omit<Mesh, 'id' | 'createdAt' | 'updatedAt' | 'owner'>>;
+export type UpdateMeshDTO = Partial<Omit<Mesh, "id" | "createdAt" | "updatedAt" | "owner">>;
 
 export interface IMeshRepository {
     findAll(): Promise<Mesh[]>;

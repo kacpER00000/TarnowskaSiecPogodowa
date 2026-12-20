@@ -11,6 +11,7 @@ const userDTO = {
     login: 'test123',
     birthdate: '2004-06-28',
     role: 'user',
+    active: true,
 };
 
 const mockReading: ReadingDTO = {
@@ -68,12 +69,12 @@ const station = {
 }
 
 const { listeners, mockSocket } = vi.hoisted(() => {
-    const listeners: Record<string, (...args: any[]) => void> = {};
+    const listeners: Record<string, (...args: unknown[]) => void> = {};
 
     const mockSocket = {
         connected: true,
         connect: vi.fn(),
-        on: vi.fn((event: string, cb: (...args: any[]) => void) => {
+        on: vi.fn((event: string, cb: (...args: unknown[]) => void) => {
             listeners[event] = cb;
         }),
         off: vi.fn((event: string) => {
@@ -132,18 +133,27 @@ describe("StationReadingsView component test", () => {
         )
     }
 
-    it("should shows latest reading", async () => {
+    it("should show station name and latest reading", async () => {
         renderStationReadings();
+        expect(await screen.findByRole("heading", { name: station.name })).toBeInTheDocument();
         expect(await screen.findByText(`${mockReading.temperature} ℃`)).toBeInTheDocument();
         expect(await screen.findByText(`${mockReading.feelTemperature} ℃`)).toBeInTheDocument();
         expect(await screen.findByText(`${mockReading.pressure} hPa`)).toBeInTheDocument();
         expect(await screen.findByText(`${mockReading.humidity} %`)).toBeInTheDocument();
         expect(await screen.findByText(`${mockReading.windCurrentSpeed} km/h`)).toBeInTheDocument();
         expect(await screen.findByText(`${mockReading.windGustSpeed} km/h`)).toBeInTheDocument();
-        expect(await screen.findByText(mockReading.windDirection)).toBeInTheDocument();
+        expect(await screen.findByText(`${mockReading.windDirection}° SW`)).toBeInTheDocument();
         expect(await screen.findByText(mockReading.indexUV)).toBeInTheDocument();
-        expect(await screen.findByText(`${mockReading.pm10} ug/m3`)).toBeInTheDocument();
-        expect(await screen.findByText(`${mockReading.pm25} ug/m3`)).toBeInTheDocument();
+        expect(
+            await screen.findByText(
+                (_, el) => el?.tagName === "P" && el.textContent === `${mockReading.pm10} ug/m3`
+            )
+        ).toBeInTheDocument();
+        expect(
+            await screen.findByText(
+                (_, el) => el?.tagName === "P" && el.textContent === `${mockReading.pm25} ug/m3`
+            )
+        ).toBeInTheDocument();
     })
 
     it("should emit join to room signal when entering resource", () => {
@@ -162,10 +172,18 @@ describe("StationReadingsView component test", () => {
         expect(screen.getByText(`${mockNewReading.humidity} %`)).toBeInTheDocument();
         expect(screen.getByText(`${mockNewReading.windCurrentSpeed} km/h`)).toBeInTheDocument();
         expect(screen.getByText(`${mockNewReading.windGustSpeed} km/h`)).toBeInTheDocument();
-        expect(screen.getByText(mockNewReading.windDirection)).toBeInTheDocument();
+        expect(screen.getByText(`${mockNewReading.windDirection}° SW`)).toBeInTheDocument();
         expect(screen.getByText(mockNewReading.indexUV)).toBeInTheDocument();
-        expect(screen.getByText(`${mockNewReading.pm10} ug/m3`)).toBeInTheDocument();
-        expect(screen.getByText(`${mockNewReading.pm25} ug/m3`)).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                (_, el) => el?.tagName === "P" && el.textContent === `${mockNewReading.pm10} ug/m3`
+            )
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                (_, el) => el?.tagName === "P" && el.textContent === `${mockNewReading.pm25} ug/m3`
+            )
+        ).toBeInTheDocument();
     })
 
     it("should emit leave-station on unmount", () => {

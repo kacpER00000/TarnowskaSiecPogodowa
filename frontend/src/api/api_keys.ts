@@ -1,8 +1,10 @@
 import { apiRequest, type ApiRequestOptions } from "./client";
 import type {
     ApiKeyDTO,
+    ApiKeyListDTO,
     AssignApiKeyRequest,
     GetApiKeysParams,
+    GetUserApiKeysParams,
 } from "./types/api_keys";
 
 const API_KEYS_BASE_PATH = "/api/api-keys";
@@ -12,8 +14,11 @@ type RequestOptions = Omit<ApiRequestOptions, "method" | "body">;
 export function getApiKeys(
     params?: GetApiKeysParams,
     options?: RequestOptions
-): Promise<ApiKeyDTO[]> {
+): Promise<ApiKeyListDTO> {
     const query = new URLSearchParams();
+    if (params?.page !== undefined) {
+        query.set("page", String(params.page));
+    }
     if (params?.userId !== undefined) {
         query.set("userId", params.userId);
     }
@@ -25,18 +30,26 @@ export function getApiKeys(
         ? `${API_KEYS_BASE_PATH}?${queryString}`
         : API_KEYS_BASE_PATH;
 
-    return apiRequest<ApiKeyDTO[]>(path, {
+    return apiRequest<ApiKeyListDTO>(path, {
         ...options,
         method: "GET",
     });
 }
 
 export function getUserApiKeys(
+    params?: GetUserApiKeysParams,
     options?: RequestOptions
-): Promise<ApiKeyDTO[]> {
-    const path = `${API_KEYS_BASE_PATH}/my`;
+): Promise<ApiKeyListDTO> {
+    const query = new URLSearchParams();
+    if (params?.page !== undefined) {
+        query.set("page", String(params.page));
+    }
+    const queryString = query.toString();
+    const path = queryString
+        ? `${API_KEYS_BASE_PATH}/my?${queryString}`
+        : `${API_KEYS_BASE_PATH}/my`;
 
-    return apiRequest<ApiKeyDTO[]>(path, {
+    return apiRequest<ApiKeyListDTO>(path, {
         ...options,
         method: "GET",
     });

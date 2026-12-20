@@ -1,7 +1,7 @@
-import express from 'express';
-import 'dotenv/config';
+import express from "express";
+import "dotenv/config";
 import { Telegraf } from "telegraf";
-import cors from 'cors';
+import cors from "cors";
 import type { MeshDTO, StationDTO } from "./types/types.js";
 import { schedule } from "node-cron";
 import {
@@ -25,15 +25,20 @@ import { format } from "date-fns";
 import { errorHandler } from "./controllers/error_handler.js";
 import { initSocket } from "./socket.js";
 import * as http from "node:http";
-import {connectToDb} from "./database/connection.js";
+import { connectToDb } from "./database/connection.js";
 import cookieParser from "cookie-parser";
+import { parseCookie } from "cookie";
+import jwt, { type JwtPayload } from "jsonwebtoken";
+import { jwtConfig } from "./config/jwt.config.js";
 
 const app = express();
 
-app.use(cors({
-    origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
-    credentials: true,
-}));
+app.use(
+    cors({
+        origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
+        credentials: true,
+    })
+);
 app.use(express.json());
 app.use(cookieParser());
 connectToDb();
@@ -54,15 +59,35 @@ const io = initSocket(httpServer);
 
 io.on("connection", (socket) => {
     console.log(`Socket ${socket.id} connected.`);
+
+    const rawCookies = socket.handshake.headers.cookie;
+    console.log("Raw cookie:",rawCookies);
+
+    if(rawCookies){
+        try{
+            const parsedCookie = parseCookie(rawCookies);
+            console.log("Parsed cookie:",parsedCookie);
+            const token = parsedCookie.access_token
+            console.log("Parsed token:", token);
+            if(token){
+                const decoded = jwt.verify(token, jwtConfig.jwtSecret!) as JwtPayload;
+                socket.join(`user:${decoded.userId}`);
+                console.log(`User:${decoded.userId} joined room.`)
+            }
+        } catch(err) {
+            console.log(err);
+        }
+    }
+
     socket.on("join-station", async (stationId: string) => {
         try {
             await stationService.getById(stationId);
             socket.join(`station:${stationId}`);
             console.log(`Socket ${socket.id} joined station room:${stationId}`);
-        } catch (err) {
-            console.error(`Socket ${socket.id} failed to join station:${stationId}`, err);
+        } catch (error) {
+            console.error(`Socket ${socket.id} failed to join station:${stationId}`, error);
             socket.emit("station-error", {
-                message: err instanceof Error ? err.message : "Failed to join station room.",
+                message: error instanceof Error ? error.message : "Failed to join station room.",
             });
         }
     });
@@ -78,10 +103,6 @@ httpServer.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}.`);
 });
 
-const bot = new Telegraf(process.env.TELEGRAM_TOKEN ?? " ");
-
-bot.launch();
-
 const buildForecastMessage = async (): Promise<string | null> => {
     const forecast = await forecastService.getLatestForecast();
     if (!forecast || forecast.predictions.length === 0) {
@@ -90,239 +111,259 @@ const buildForecastMessage = async (): Promise<string | null> => {
 
     const lines = forecast.predictions.map(
         (prediction) =>
-            `🕒 ${format(new Date(prediction.timestamp), 'HH:mm')}\n` +
+            `🕒 ${format(new Date(prediction.timestamp), "HH:mm")}\n` +
             `  • Temperature: ${prediction.temperature.toFixed(1)} °C\n` +
             `  • Pressure: ${prediction.pressure.toFixed(0)} hPa\n` +
             `  • Humidity: ${prediction.humidity.toFixed(0)} %\n` +
             `  • Rain per hour: ${prediction.rainPerHour.toFixed(2)} mm`
     );
 
-    return `🌤 Weather forecast for Tarnów:\n\n${lines.join('\n\n')}`;
+    return `🌤 Weather forecast for Tarnów:\n\n${lines.join("\n\n")}`;
 };
 
-bot.command('weather', async (ctx) => {
-    try {
-        const msg = await buildForecastMessage();
-        if (!msg) {
-            return await ctx.reply("No weather forecast available for Tarnów.");
+const telegramToken = process.env.TELEGRAM_TOKEN?.trim();
+const bot = telegramToken ? new Telegraf(telegramToken) : null;
+
+if (bot) {
+    bot.command("weather", async (ctx) => {
+        try {
+            const message = await buildForecastMessage();
+            if (!message) {
+                return await ctx.reply("No weather forecast available for Tarnów.");
+            }
+            await ctx.reply(message);
+        } catch (error) {
+            console.error("Error in /weather:", error);
+            await ctx.reply("An error occurred while fetching the weather forecast.");
         }
-        await ctx.reply(msg);
-    } catch (err) {
-        console.error("Error in /weather:", err);
-        await ctx.reply("An error occurred while fetching the weather forecast.");
-    }
-});
+    });
 
-bot.command('meshes', async (ctx) => {
-    try {
-        const meshes: MeshDTO[] = await meshService.getAll();
-        if (!meshes || meshes.length === 0) {
-            return await ctx.reply("No weather meshes available.");
+    bot.command("meshes", async (ctx) => {
+        try {
+            const meshes: MeshDTO[] = await meshService.getAll();
+            if (!meshes || meshes.length === 0) {
+                return await ctx.reply("No weather meshes available.");
+            }
+
+            const message = meshes
+                .map((mesh) => `🌐 ${mesh.name}\n` + `  • ID: ${mesh.id}\n` + `  • Description: ${mesh.description}`)
+                .join("\n\n");
+
+            await ctx.reply(`Weather meshes:\n\n${message}`);
+        } catch (error) {
+            console.error("Error in /meshes:", error);
+            await ctx.reply("An error occurred while fetching weather meshes.");
         }
+    });
 
-        const msg = meshes
-            .map(
-                (mesh) =>
-                    `🌐 ${mesh.name}\n` +
-                    `  • ID: ${mesh.id}\n` +
-                    `  • Description: ${mesh.description}`
-            )
-            .join('\n\n');
-
-        await ctx.reply(`Weather meshes:\n\n${msg}`);
-    } catch (err) {
-        console.error("Error in /meshes:", err);
-        await ctx.reply("An error occurred while fetching weather meshes.");
-    }
-});
-
-bot.command('stations', async (ctx) => {
-    const meshId = ctx.payload.trim();
-    if (!meshId) {
-        return await ctx.reply("Please provide a mesh ID. Usage: /stations <meshId>");
-    }
-
-    try {
-        const stations: StationDTO[] = await stationService.getByMeshId(meshId);
-        if (!stations || stations.length === 0) {
-            return await ctx.reply(`No weather stations found in mesh ${meshId}.`);
+    bot.command("stations", async (ctx) => {
+        const meshId = ctx.payload.trim();
+        if (!meshId) {
+            return await ctx.reply("Please provide a mesh ID. Usage: /stations <meshId>");
         }
 
-        const msg = stations
-            .map(
-                (station) =>
-                    `📍 ${station.name}\n` +
-                    `  • ID: ${station.id}\n` +
-                    `  • Status: ${station.active ? 'Active' : 'Inactive'}\n` +
-                    `  • Coordinates: ${station.lat}, ${station.lng}\n` +
-                    `  • Elevation: ${station.elevation} m\n` +
-                    `  • Mesh: ${station.mesh ? `${station.mesh.name} (${station.mesh.id})` : 'None'}`
-            )
-            .join('\n\n');
+        try {
+            const stations: StationDTO[] = await stationService.getByMeshId(meshId);
+            if (!stations || stations.length === 0) {
+                return await ctx.reply(`No weather stations found in mesh ${meshId}.`);
+            }
 
-        await ctx.reply(`Weather stations in mesh ${meshId}:\n\n${msg}`);
-    } catch (err) {
-        console.error("Error in /stations:", err);
-        await ctx.reply("An error occurred while fetching weather stations.");
-    }
-});
+            const message = stations
+                .map(
+                    (station) =>
+                        `📍 ${station.name}\n` +
+                        `  • ID: ${station.id}\n` +
+                        `  • Status: ${station.active ? "Active" : "Inactive"}\n` +
+                        `  • Coordinates: ${station.lat}, ${station.lng}\n` +
+                        `  • Elevation: ${station.elevation} m\n` +
+                        `  • Mesh: ${station.mesh ? `${station.mesh.name} (${station.mesh.id})` : "None"}`
+                )
+                .join("\n\n");
 
-bot.command('latest_readings', async (ctx) => {
-    const stationId = ctx.payload.trim();
-    if (!stationId) {
-        return await ctx.reply("Please provide a station ID. Usage: /latest_readings <stationId>");
-    }
+            await ctx.reply(`Weather stations in mesh ${meshId}:\n\n${message}`);
+        } catch (error) {
+            console.error("Error in /stations:", error);
+            await ctx.reply("An error occurred while fetching weather stations.");
+        }
+    });
 
-    try {
-        const latestReadings = await readingService.getLatestByStationId(stationId);
-        if (!latestReadings || latestReadings.length === 0) {
-            return await ctx.reply(`No recent readings found for station ${stationId}.`);
+    bot.command("latest_readings", async (ctx) => {
+        const stationId = ctx.payload.trim();
+        if (!stationId) {
+            return await ctx.reply("Please provide a station ID. Usage: /latest_readings <stationId>");
         }
 
-        const msg = latestReadings
-            .map(
-                (reading) =>
-                    `🕒 ${format(new Date(reading.createdAt), 'dd-MM-yyyy HH:mm')}\n` +
-                    `  • Temperature: ${reading.temperature} °C (feels like ${reading.feelTemperature} °C)\n` +
-                    `  • Pressure: ${reading.pressure} hPa\n` +
-                    `  • Humidity: ${reading.humidity} %\n` +
-                    `  • Dew point: ${reading.dewPoint} °C\n` +
-                    `  • Wind: ${reading.windCurrentSpeed} m/s (gusts: ${reading.windGustSpeed} m/s, dir: ${reading.windDirection}°)\n` +
-                    `  • Rain per hour: ${reading.rainPerHour} mm\n` +
-                    `  • UV Index: ${reading.indexUV}\n` +
-                    `  • Air quality: PM2.5: ${reading.pm25} µg/m³, PM10: ${reading.pm10} µg/m³`
-            )
-            .join('\n\n');
+        try {
+            const latestReadings = await readingService.getLatestByStationId(stationId);
+            if (!latestReadings || latestReadings.length === 0) {
+                return await ctx.reply(`No recent readings found for station ${stationId}.`);
+            }
 
-        await ctx.reply(`📊 Latest readings for station ${stationId}:\n\n${msg}`);
-    } catch (err) {
-        if (err instanceof Error) {
-            return await ctx.reply(err.message);
+            const message = latestReadings
+                .map(
+                    (reading) =>
+                        `🕒 ${format(new Date(reading.createdAt), "dd-MM-yyyy HH:mm")}\n` +
+                        `  • Temperature: ${reading.temperature} °C (feels like ${reading.feelTemperature} °C)\n` +
+                        `  • Pressure: ${reading.pressure} hPa\n` +
+                        `  • Humidity: ${reading.humidity} %\n` +
+                        `  • Dew point: ${reading.dewPoint} °C\n` +
+                        `  • Wind: ${reading.windCurrentSpeed} m/s (gusts: ${reading.windGustSpeed} m/s, dir: ${reading.windDirection}°)\n` +
+                        `  • Rain per hour: ${reading.rainPerHour} mm\n` +
+                        `  • UV Index: ${reading.indexUV}\n` +
+                        `  • Air quality: PM2.5: ${reading.pm25} µg/m³, PM10: ${reading.pm10} µg/m³`
+                )
+                .join("\n\n");
+
+            await ctx.reply(`📊 Latest readings for station ${stationId}:\n\n${message}`);
+        } catch (error) {
+            if (error instanceof Error) {
+                return await ctx.reply(error.message);
+            }
+            await ctx.reply("An error occurred while fetching the latest readings.");
         }
-        await ctx.reply("An error occurred while fetching the latest readings.");
-    }
-});
+    });
 
-bot.command('subscribe', async (ctx) => {
-    const chatId = ctx.chat.id;
-    const intervalMinutes = parseInt(ctx.payload.trim(), 10);
+    bot.command("subscribe", async (ctx) => {
+        const chatId = ctx.chat.id;
+        const intervalMinutes = parseInt(ctx.payload.trim(), 10);
 
-    if (isNaN(intervalMinutes) || intervalMinutes <= 0) {
-        return await ctx.reply("Please provide a valid interval in minutes. Usage: /subscribe <minutes>");
-    }
-
-    try {
-        await telegramService.subscribe({ chatId: chatId.toString(), intervalMinutes });
-        await ctx.reply(`Successfully subscribed to weather forecast updates (every ${intervalMinutes} min).`);
-    } catch (err) {
-        if (err instanceof Error) {
-            return await ctx.reply(err.message);
+        if (isNaN(intervalMinutes) || intervalMinutes <= 0) {
+            return await ctx.reply("Please provide a valid interval in minutes. Usage: /subscribe <minutes>");
         }
-        await ctx.reply("An error occurred during the subscribe operation.");
-    }
-});
 
-bot.command('update_subscription', async (ctx) => {
-    const chatId = ctx.chat.id;
-    const newIntervalMinutes = parseInt(ctx.payload.trim(), 10);
-
-    if (isNaN(newIntervalMinutes) || newIntervalMinutes <= 0) {
-        return await ctx.reply("Please provide a valid interval in minutes. Usage: /update_subscription <minutes>");
-    }
-
-    try {
-        await telegramService.update(chatId.toString(), { intervalMinutes: newIntervalMinutes });
-        await ctx.reply(`Subscription updated (every ${newIntervalMinutes} min).`);
-    } catch (err) {
-        if (err instanceof Error) {
-            return await ctx.reply(err.message);
+        try {
+            await telegramService.subscribe({ chatId: chatId.toString(), intervalMinutes });
+            await ctx.reply(`Successfully subscribed to weather forecast updates (every ${intervalMinutes} min).`);
+        } catch (error) {
+            if (error instanceof Error) {
+                return await ctx.reply(error.message);
+            }
+            await ctx.reply("An error occurred during the subscribe operation.");
         }
-        await ctx.reply("An error occurred while updating the subscription.");
-    }
-});
+    });
 
-bot.command('unsubscribe', async (ctx) => {
-    const chatId = ctx.chat.id;
-    try {
-        await telegramService.unsubscribe(chatId.toString());
-        await ctx.reply("Successfully unsubscribed from weather forecast updates.");
-    } catch (err) {
-        if (err instanceof Error) {
-            return await ctx.reply(err.message);
+    bot.command("update_subscription", async (ctx) => {
+        const chatId = ctx.chat.id;
+        const newIntervalMinutes = parseInt(ctx.payload.trim(), 10);
+
+        if (isNaN(newIntervalMinutes) || newIntervalMinutes <= 0) {
+            return await ctx.reply("Please provide a valid interval in minutes. Usage: /update_subscription <minutes>");
         }
-        await ctx.reply("An error occurred during the unsubscribe operation.");
-    }
-});
 
-bot.telegram.setMyCommands([
-    { command: 'weather', description: 'Check 6-hour weather forecast for Tarnów' },
-    { command: 'meshes', description: 'List all available weather meshes' },
-    { command: 'stations', description: 'List weather stations in a mesh (/stations <meshId>)' },
-    { command: 'latest_readings', description: 'Check latest readings for a station (/latest_readings <stationId>)' },
-    { command: 'subscribe', description: 'Subscribe to weather forecast updates (/subscribe <minutes>)' },
-    { command: 'update_subscription', description: 'Update subscription interval (/update_subscription <minutes>)' },
-    { command: 'unsubscribe', description: 'Unsubscribe from weather forecast updates' },
-]);
+        try {
+            await telegramService.update(chatId.toString(), { intervalMinutes: newIntervalMinutes });
+            await ctx.reply(`Subscription updated (every ${newIntervalMinutes} min).`);
+        } catch (error) {
+            if (error instanceof Error) {
+                return await ctx.reply(error.message);
+            }
+            await ctx.reply("An error occurred while updating the subscription.");
+        }
+    });
 
-schedule('* * * * * *', async () => {
-    const now = Date.now();
-    const subscriptions = await telegramService.getAllActive();
-    for (const subscription of subscriptions) {
-        const lastSent = subscription.lastSentAt ? subscription.lastSentAt.getTime() : 0;
-        const intervalMs = subscription.intervalMinutes * 60 * 1000;
+    bot.command("unsubscribe", async (ctx) => {
+        const chatId = ctx.chat.id;
+        try {
+            await telegramService.unsubscribe(chatId.toString());
+            await ctx.reply("Successfully unsubscribed from weather forecast updates.");
+        } catch (error) {
+            if (error instanceof Error) {
+                return await ctx.reply(error.message);
+            }
+            await ctx.reply("An error occurred during the unsubscribe operation.");
+        }
+    });
 
-        if (now - lastSent >= intervalMs) {
-            const chatId = subscription.chatId;
-            try {
-                const msg = await buildForecastMessage();
-                if (msg) {
-                    await bot.telegram.sendMessage(chatId, msg);
+    bot.telegram
+        .setMyCommands([
+            { command: "weather", description: "Check 6-hour weather forecast for Tarnów" },
+            { command: "meshes", description: "List all available weather meshes" },
+            { command: "stations", description: "List weather stations in a mesh (/stations <meshId>)" },
+            {
+                command: "latest_readings",
+                description: "Check latest readings for a station (/latest_readings <stationId>)",
+            },
+            { command: "subscribe", description: "Subscribe to weather forecast updates (/subscribe <minutes>)" },
+            {
+                command: "update_subscription",
+                description: "Update subscription interval (/update_subscription <minutes>)",
+            },
+            { command: "unsubscribe", description: "Unsubscribe from weather forecast updates" },
+        ])
+        .catch((error) => {
+            console.error("Failed to set Telegram bot commands:", error);
+        });
+
+    bot.launch().catch((error) => {
+        console.error("Failed to launch Telegram bot:", error);
+    });
+
+    schedule("* * * * *", async () => {
+        const now = Date.now();
+        const subscriptions = await telegramService.getAllActive();
+        for (const subscription of subscriptions) {
+            const lastSent = subscription.lastSentAt ? subscription.lastSentAt.getTime() : 0;
+            const intervalMs = subscription.intervalMinutes * 60 * 1000;
+
+            if (now - lastSent >= intervalMs) {
+                const chatId = subscription.chatId;
+                try {
+                    const message = await buildForecastMessage();
+                    if (message) {
+                        await bot.telegram.sendMessage(chatId, message);
+                    }
+                    await telegramService.update(chatId, { lastSentAt: new Date(now) });
+                } catch (error) {
+                    console.error("Deliver message error:", error);
                 }
-                await telegramService.update(chatId, { lastSentAt: new Date(now) });
-            } catch (err) {
-                console.error("Deliver message error:", err);
             }
         }
-    }
-});
+    });
+} else {
+    console.warn("TELEGRAM_TOKEN is not set. Telegram bot disabled.");
+}
 
-schedule('* * * * * *', async () => {
+schedule("* * * * *", async () => {
     const apiKeys = await apiKeyService.getAll();
     const now = Date.now();
     for (const apiKeyEntry of apiKeys) {
         if (!apiKeyEntry.revokedAt && apiKeyEntry.expiresAt.getTime() <= now) {
             try {
                 await apiKeyService.revoke(apiKeyEntry.id, { userId: apiKeyEntry.userId, role: "admin" });
-            } catch (err) {
-                console.error(err);
+            } catch (error) {
+                console.error("API key revocation error:", error);
             }
         }
     }
 });
 
-schedule('0 0 * * * *', async () => {
-    await forecastService.generateNewForecast();
+schedule("0 * * * *", async () => {
+    try {
+        await forecastService.generateNewForecast();
+    } catch (error) {
+        console.error("Forecast generation error:", error);
+    }
 });
 
 const MONTHLY_SIMULATION_RANGES: Record<number, { minTemp: number; maxTemp: number; maxUV: number }> = {
-    0:  { minTemp: -6, maxTemp: 3,  maxUV: 1 },
-    1:  { minTemp: -4, maxTemp: 5,  maxUV: 2 },
-    2:  { minTemp: 1,  maxTemp: 11, maxUV: 4 },
-    3:  { minTemp: 6,  maxTemp: 17, maxUV: 6 },
-    4:  { minTemp: 11, maxTemp: 22, maxUV: 7 },
-    5:  { minTemp: 14, maxTemp: 26, maxUV: 8 },
-    6:  { minTemp: 16, maxTemp: 28, maxUV: 8 },
-    7:  { minTemp: 15, maxTemp: 27, maxUV: 7 },
-    8:  { minTemp: 10, maxTemp: 20, maxUV: 5 },
-    9:  { minTemp: 5,  maxTemp: 14, maxUV: 3 },
-    10: { minTemp: 1,  maxTemp: 8,  maxUV: 2 },
-    11: { minTemp: -4, maxTemp: 4,  maxUV: 1 },
+    0: { minTemp: -6, maxTemp: 3, maxUV: 1 },
+    1: { minTemp: -4, maxTemp: 5, maxUV: 2 },
+    2: { minTemp: 1, maxTemp: 11, maxUV: 4 },
+    3: { minTemp: 6, maxTemp: 17, maxUV: 6 },
+    4: { minTemp: 11, maxTemp: 22, maxUV: 7 },
+    5: { minTemp: 14, maxTemp: 26, maxUV: 8 },
+    6: { minTemp: 16, maxTemp: 28, maxUV: 8 },
+    7: { minTemp: 15, maxTemp: 27, maxUV: 7 },
+    8: { minTemp: 10, maxTemp: 20, maxUV: 5 },
+    9: { minTemp: 5, maxTemp: 14, maxUV: 3 },
+    10: { minTemp: 1, maxTemp: 8, maxUV: 2 },
+    11: { minTemp: -4, maxTemp: 4, maxUV: 1 },
 };
 
 const randomBetween = (min: number, max: number, decimals = 1): number =>
     Number((Math.random() * (max - min) + min).toFixed(decimals));
 
-schedule('*/5 * * * *', async () => {
+schedule("*/5 * * * *", async () => {
     try {
         const allStations = await stationService.getAll();
         const activeStations = allStations.filter((station) => station.active);
@@ -361,11 +402,11 @@ schedule('*/5 * * * *', async () => {
     }
 });
 
-process.once('SIGINT', () => {
-    bot.stop('SIGINT');
+process.once("SIGINT", () => {
+    bot?.stop("SIGINT");
     httpServer.close();
 });
-process.once('SIGTERM', () => {
-    bot.stop('SIGTERM');
+process.once("SIGTERM", () => {
+    bot?.stop("SIGTERM");
     httpServer.close();
 });

@@ -1,8 +1,10 @@
 import { apiRequest, type ApiRequestOptions } from "./client";
 import type {
     AddStationRequest,
+    GetStationsPaginatedParams,
     GetStationsParams,
     StationDTO,
+    StationListDTO,
     UpdateStationRequest,
 } from "./types/stations";
 
@@ -30,6 +32,28 @@ export function getStations(
         : STATIONS_BASE_PATH;
 
     return apiRequest<StationDTO[]>(path, {
+        ...options,
+        method: "GET",
+    });
+}
+
+export function getStationsPaginated(
+    params?: GetStationsPaginatedParams,
+    options?: RequestOptions
+): Promise<StationListDTO> {
+    const query = new URLSearchParams();
+    query.set("page", String(params?.page ?? 1));
+    if (params?.ownerId !== undefined) {
+        query.set("ownerId", params.ownerId);
+    }
+    if (params?.meshId !== undefined) {
+        query.set("meshId", params.meshId);
+    }
+    if (params?.search) {
+        query.set("search", params.search);
+    }
+
+    return apiRequest<StationListDTO>(`${STATIONS_BASE_PATH}?${query.toString()}`, {
         ...options,
         method: "GET",
     });
@@ -89,6 +113,7 @@ export function deleteStation(
 
 export const stationsApi = {
     getStations,
+    getStationsPaginated,
     getStationById,
     createStation,
     updateStation,

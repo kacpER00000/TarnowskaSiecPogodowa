@@ -50,7 +50,7 @@ export interface TestContext {
 }
 
 export function makeAuthCookie(userId: string, role: string): string {
-    const token = jwt.sign({ userId, role }, jwtConfig.jwt_secret, { expiresIn: "1h" });
+    const token = jwt.sign({ userId, role }, jwtConfig.jwtSecret, { expiresIn: "1h" });
     return `access_token=${token}`;
 }
 

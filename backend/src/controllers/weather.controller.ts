@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import type { WeatherService } from "../services/weather.service.js";
 import { HttpError } from "./error_handler.js";
+import { verifyToken } from "../middleware/auth.middleware.js";
 
 export class WeatherController {
     public readonly router: Router;
@@ -12,7 +13,7 @@ export class WeatherController {
 
     private initializeRoutes(): void {
         this.router.get("/latest", this.getLatest);
-        this.router.post("/", this.addCurrentWeather);
+        this.router.post("/", verifyToken, this.addCurrentWeather);
     }
 
     public getLatest = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -27,8 +28,11 @@ export class WeatherController {
         }
     };
 
-    public addCurrentWeather = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    public addCurrentWeather = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
+            if (req.accessToken!.role !== "admin") {
+                throw new HttpError(403, "Brak uprawnień do wykonania tej operacji.");
+            }
             const created = await this.weatherService.addCurrentWeather();
             if (!created) {
                 throw new HttpError(404, "Brak odczytów z aktywnych stacji do wyliczenia pogody.");

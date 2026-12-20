@@ -1,3 +1,15 @@
+const COMPASS_DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
+
+const formatWindDirection = (direction: number | string): string => {
+    const numeric = typeof direction === "number" ? direction : Number(direction);
+    if (!Number.isFinite(numeric)) {
+        return String(direction);
+    }
+    const normalized = ((numeric % 360) + 360) % 360;
+    const index = Math.round(normalized / 45) % 8;
+    return `${numeric}° ${COMPASS_DIRECTIONS[index]}`;
+};
+
 type WindCardProps = {
     windSpeed: number;
     windGust: number;
@@ -22,7 +34,9 @@ const WindCard = ({ windSpeed, windGust, direction }: WindCardProps) => {
                 </div>
                 <div className="flex flex-col items-center justify-center gap-1.5 p-2.5 text-center bg-white text-black rounded-lg">
                     <p className="text-xs">Kierunek:</p>
-                    <p className="font-bold text-xl">{direction}</p>
+                    <p className="font-bold text-xl">
+                        {formatWindDirection(direction)}
+                    </p>
                 </div>
             </div>
         </div>
