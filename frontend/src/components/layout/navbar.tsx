@@ -33,6 +33,7 @@ const Navbar = () => {
                     <Link
                         data-testid="login-link"
                         href="/login"
+                        data-testid="login-link"
                         className="text-black bg-[#FFE200] h-fit px-8 py-2 rounded-lg hover:bg-[#d0b800] duration-200 cursor-pointer"
                     >
                         Zaloguj się
