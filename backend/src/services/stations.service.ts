@@ -26,6 +26,7 @@ export class StationService {
                     login: station.owner.login,
                     birthdate: format(new Date(station.owner.birthdate), "dd-MM-yyyy"),
                     role: station.owner.role,
+                    active: station.owner.active,
                 };
             }
         } else if (station.ownerId) {
@@ -37,6 +38,7 @@ export class StationService {
                     login: user.login,
                     birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
                     role: user.role,
+                    active: user.active,
                 };
             } catch {
                 owner = null;
@@ -55,6 +57,7 @@ export class StationService {
                             login: station.mesh.owner.login,
                             birthdate: format(new Date(station.mesh.owner.birthdate), "dd-MM-yyyy"),
                             role: station.mesh.owner.role,
+                            active: station.mesh.owner.active,
                         };
                     }
                 } else if (station.mesh.ownerId) {
@@ -66,6 +69,7 @@ export class StationService {
                             login: user.login,
                             birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
                             role: user.role,
+                            active: user.active,
                         };
                     } catch {
                         meshOwner = null;
@@ -92,6 +96,7 @@ export class StationService {
                             login: user.login,
                             birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
                             role: user.role,
+                            active: user.active,
                         };
                     } catch {
                         meshOwner = null;

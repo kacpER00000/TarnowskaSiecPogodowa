@@ -19,6 +19,7 @@ export interface UserDTO {
     login: string;
     birthdate: string;
     role: string;
+    active: boolean
 }
 
 export const UpdateUserSchema = z.object({

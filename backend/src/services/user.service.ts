@@ -24,6 +24,7 @@ export class UserService {
             login: user.login,
             birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
             role: user.role,
+            active: user.active
         };
     }
 

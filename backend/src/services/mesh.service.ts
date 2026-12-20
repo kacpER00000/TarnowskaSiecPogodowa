@@ -26,6 +26,7 @@ export class MeshService {
                     login: mesh.owner.login,
                     birthdate: format(new Date(mesh.owner.birthdate), "dd-MM-yyyy"),
                     role: mesh.owner.role,
+                    active: mesh.owner.active,
                 };
             }
         } else if (mesh.ownerId) {
@@ -37,6 +38,7 @@ export class MeshService {
                     login: user.login,
                     birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
                     role: user.role,
+                    active: user.active,
                 };
             } catch {
                 owner = null;

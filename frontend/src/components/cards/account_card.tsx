@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Button } from "@base-ui/react";
 import { User } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ApiError, type UserDTO, usersApi } from "@/src/api";
+import { ApiError, usersApi } from "@/src/api";
+import { UserDTO } from "@/src/api/types/users";
 
 type AdminAccountCardProps = {
     account: UserDTO;
@@ -12,13 +13,13 @@ type AdminAccountCardProps = {
 
 const AccountCard = ({ account }: AdminAccountCardProps) => {
     const queryClient = useQueryClient();
-    const [deactivated, setDeactivated] = useState(false);
+    const [status, setStatus] = useState(account.active);
 
-    const deactivateMutation = useMutation({
+    const changeStatusMutation = useMutation({
         mutationFn: () =>
-            usersApi.changeUserActiveStatus(account.userId, { active: false }),
+            usersApi.changeUserActiveStatus(account.userId, { active: !status }),
         onSuccess: async () => {
-            setDeactivated(true);
+            setStatus(prev => !prev);
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ["adminUsers"] }),
                 queryClient.invalidateQueries({ queryKey: ["adminStations"] }),
@@ -27,10 +28,10 @@ const AccountCard = ({ account }: AdminAccountCardProps) => {
         },
     });
 
-    const errorMessage = deactivateMutation.isError
-        ? deactivateMutation.error instanceof ApiError
-            ? deactivateMutation.error.message
-            : "Nie udało się dezaktywować konta."
+    const errorMessage = changeStatusMutation.isError
+        ? changeStatusMutation.error instanceof ApiError
+            ? changeStatusMutation.error.message
+            : `Nie udało się ${status ? "dezaktywować" : "aktywować"} konta.`
         : null;
 
     return (
@@ -59,15 +60,14 @@ const AccountCard = ({ account }: AdminAccountCardProps) => {
                     </div>
                 </div>
                 <Button
-                    onClick={() => deactivateMutation.mutate()}
-                    disabled={deactivateMutation.isPending || deactivated}
-                    className="bg-[#D90404] hover:bg-[#b50303] text-white text-xs font-medium px-4 py-2 rounded-lg cursor-pointer duration-200 shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
+                    onClick={() => changeStatusMutation.mutate()}
+                    disabled={changeStatusMutation.isPending}
+                    className={`${status ? "bg-[#D90404] hover:bg-[#b50303] text-white" : "bg-[#FFE200] hover:bg-[#d0b800] text-black"} text-xs font-medium px-4 py-2 rounded-lg cursor-pointer duration-200 shrink-0 disabled:opacity-60 disabled:cursor-not-allowed`}
                 >
-                    {deactivated
-                        ? "Dezaktywowano"
-                        : deactivateMutation.isPending
-                          ? "Dezaktywowanie..."
-                          : "Dezaktywuj konto"}
+                    {status ? 
+                        "Dezaktywuj" : 
+                        changeStatusMutation.isPending ? 
+                        "W toku" : "Aktywuj"}
                 </Button>
             </div>
         </div>
