@@ -5,6 +5,7 @@ import { RegisterUserSchema, type JwtPayload } from "../types/types.js";
 import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
 import { jwtConfig } from "../config/jwt.config.js";
+import { getIO } from "../socket.js";
 
 export class AuthController {
     public readonly router: Router;
@@ -21,12 +22,15 @@ export class AuthController {
     }
 
     public logoutUser = (_req: Request, res: Response): void => {
+        const userId = _req.cookies.access_token!;
         res.clearCookie("access_token", {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
             sameSite: "strict",
             path: "/",
         });
+        getIO()?.to(`user:${userId}`).emit("logout");
+        getIO()?.in(`user:${userId}`).socketsLeave(`user:${userId}`);
         res.status(200).json({ message: "Successfully logout." });
     };
 

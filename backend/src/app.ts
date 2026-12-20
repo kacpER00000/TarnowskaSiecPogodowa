@@ -27,6 +27,9 @@ import { initSocket } from "./socket.js";
 import * as http from "node:http";
 import { connectToDb } from "./database/connection.js";
 import cookieParser from "cookie-parser";
+import { parseCookie } from "cookie";
+import jwt, { type JwtPayload } from "jsonwebtoken";
+import { jwtConfig } from "./config/jwt.config.js";
 
 const app = express();
 
@@ -56,6 +59,26 @@ const io = initSocket(httpServer);
 
 io.on("connection", (socket) => {
     console.log(`Socket ${socket.id} connected.`);
+
+    const rawCookies = socket.handshake.headers.cookie;
+    console.log("Raw cookie:",rawCookies);
+
+    if(rawCookies){
+        try{
+            const parsedCookie = parseCookie(rawCookies);
+            console.log("Parsed cookie:",parsedCookie);
+            const token = parsedCookie.access_token
+            console.log("Parsed token:", token);
+            if(token){
+                const decoded = jwt.verify(token, jwtConfig.jwtSecret!) as JwtPayload;
+                socket.join(`user:${decoded.userId}`);
+                console.log(`User:${decoded.userId} joined room.`)
+            }
+        } catch(err) {
+            console.log(err);
+        }
+    }
+
     socket.on("join-station", async (stationId: string) => {
         try {
             await stationService.getById(stationId);

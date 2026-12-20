@@ -3,6 +3,7 @@ import type { UserService } from "../services/user.service.js";
 import { UpdateUserSchema } from "../types/types.js";
 import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
+import { getIO } from "../socket.js";
 
 export class UserController {
     public readonly router: Router;
@@ -80,6 +81,10 @@ export class UserController {
                 throw new HttpError(400, "Pole 'active' (boolean) jest wymagane.");
             }
             await this.userService.changeUserActiveStatus(id, req.accessToken!, active);
+            if(active === false){
+                getIO()?.to(`user:${id}`).emit('deactivation');
+                getIO()?.in(`user:${id}`).socketsLeave(`user:${id}`);
+            }
             res.status(200).json({ message: "User active status updated.", active });
         } catch (error) {
             next(error);
