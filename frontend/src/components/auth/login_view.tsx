@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, authApi, type LoginUserRequest } from "@/src/api";
+import { socket } from "@/src/socket";
 
 const LoginView = () => {
     const router = useRouter();
@@ -17,6 +18,8 @@ const LoginView = () => {
         mutationFn: (payload: LoginUserRequest) => authApi.loginUser(payload),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ["authUser"] });
+            socket.disconnect();
+            socket.connect();
             router.push("/");
             router.refresh();
         },
