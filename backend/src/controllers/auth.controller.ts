@@ -6,6 +6,7 @@ import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
 import { jwtConfig } from "../config/jwt.config.js";
 import { getIO } from "../socket.js";
+import { authFailuresTotal, socketIOEventsEmittedTotal } from "../metrics/index.js";
 
 export class AuthController {
     public readonly router: Router;
@@ -29,8 +30,12 @@ export class AuthController {
             sameSite: "strict",
             path: "/",
         });
-        getIO()?.to(`user:${userId}`).emit("logout");
-        getIO()?.in(`user:${userId}`).socketsLeave(`user:${userId}`);
+        const io = getIO();
+        if (io) {
+            io.to(`user:${userId}`).emit("logout");
+            socketIOEventsEmittedTotal.inc({ event: "logout" });
+            io.in(`user:${userId}`).socketsLeave(`user:${userId}`);
+        }
         res.status(200).json({ message: "Successfully logout." });
     };
 
@@ -52,6 +57,7 @@ export class AuthController {
             }
             const user = await this.userService.getUserByLoginAndPassword(login, password);
             if (!user) {
+                authFailuresTotal.inc({ reason: "bad_credentials" });
                 throw new HttpError(401, "Nieprawidłowy login lub hasło.");
             }
 
