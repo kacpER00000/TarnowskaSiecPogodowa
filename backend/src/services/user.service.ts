@@ -6,6 +6,7 @@ import type { JwtPayload, RegisterUserRequest, UpdateUserRequest, UserDTO, UserL
 import type { User } from "../models/users.model.js";
 import { format } from "date-fns";
 import { compare, genSalt, hash } from "bcryptjs";
+import { authFailuresTotal, weatherStationsActive } from "../metrics/index.js";
 
 export class UserService {
     private readonly PAGE_SIZE = 10;
@@ -56,6 +57,7 @@ export class UserService {
             for (const station of userStations) {
                 if (station.active) {
                     await this.stationRepository.update(userId, station.id, { active: false });
+                    weatherStationsActive.dec();
                 }
             }
         }
@@ -93,6 +95,9 @@ export class UserService {
                     active: false,
                     ownerId: null,
                 });
+                if (station.active) {
+                    weatherStationsActive.dec();
+                }
             }
         }
 
@@ -107,6 +112,9 @@ export class UserService {
                             active: false,
                             meshId: null,
                         });
+                        if (station.active) {
+                            weatherStationsActive.dec();
+                        }
                         if (this.apiKeyRepository) {
                             const stationKeys = await this.apiKeyRepository.findByStationId(station.id);
                             for (const key of stationKeys) {
@@ -186,6 +194,7 @@ export class UserService {
             return null;
         }
         if (!user.active) {
+            authFailuresTotal.inc({ reason: "inactive_user" });
             throw new Error("Konto użytkownika jest nieaktywne.");
         }
         const isPasswordValid = await compare(password, user.passwordHash);

@@ -1,3 +1,4 @@
+import { weatherStationsActive } from "../metrics/index.js";
 import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
 import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
@@ -129,6 +130,9 @@ export class MeshService {
         const stationsToDetach = stations.filter((station) => stationIds.includes(station.id));
         for (const station of stationsToDetach) {
             await this.stationRepository?.update(station.ownerId, station.id, { meshId: null, active: false });
+            if (station.active) {
+                weatherStationsActive.dec();
+            }
             if (this.apiKeyRepository) {
                 const stationKeys = await this.apiKeyRepository.findByStationId(station.id);
                 for (const key of stationKeys) {
@@ -157,6 +161,9 @@ export class MeshService {
                     active: false,
                     meshId: null,
                 });
+                if (station.active) {
+                    weatherStationsActive.dec();
+                }
                 if (this.apiKeyRepository) {
                     const stationKeys = await this.apiKeyRepository.findByStationId(station.id);
                     for (const key of stationKeys) {

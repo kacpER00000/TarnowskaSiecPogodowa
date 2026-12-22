@@ -4,6 +4,7 @@ import { UpdateUserSchema } from "../types/types.js";
 import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
 import { getIO } from "../socket.js";
+import { socketIOEventsEmittedTotal } from "../metrics/index.js";
 
 export class UserController {
     public readonly router: Router;
@@ -82,8 +83,12 @@ export class UserController {
             }
             await this.userService.changeUserActiveStatus(id, req.accessToken!, active);
             if(active === false){
-                getIO()?.to(`user:${id}`).emit('deactivation');
-                getIO()?.in(`user:${id}`).socketsLeave(`user:${id}`);
+                const io = getIO();
+                if (io) {
+                    io.to(`user:${id}`).emit('deactivation');
+                    socketIOEventsEmittedTotal.inc({ event: 'deactivation' });
+                    io.in(`user:${id}`).socketsLeave(`user:${id}`);
+                }
             }
             res.status(200).json({ message: "User active status updated.", active });
         } catch (error) {

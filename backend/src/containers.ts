@@ -31,6 +31,7 @@ import { MongooseTelegramRepository } from "./repositories/telegram/mongoose_tel
 import { MongooseUserRepository } from "./repositories/user/mongoose_user.repository.js";
 import { MongooseWeatherRepository } from "./repositories/weather/mongoose_weather.repository.js";
 import { AuthController } from "./controllers/auth.controller.js";
+import { MetricsController } from "./controllers/metrics.controller.js";
 
 export const predictor = new WeatherPredictor(12, 6);
 await predictor.load("./model/weather_model");
@@ -72,6 +73,7 @@ export const weatherService: WeatherService = new WeatherService(
     readingRepository
 );
 
+export const metricsController = new MetricsController();
 export const authController = new AuthController(userService);
 export const userController = new UserController(userService);
 export const meshController = new MeshController(meshService);

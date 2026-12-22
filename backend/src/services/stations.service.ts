@@ -5,6 +5,7 @@ import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IMeshRepository } from "../repositories/mesh/mesh.repository.js";
 import type { IApiKeyRepository } from "../repositories/api_key/api_keys.repository.js";
 import { format } from "date-fns";
+import { weatherStationsActive } from "../metrics/index.js";
 
 export class StationService {
     private readonly PAGE_SIZE = 10;
@@ -254,6 +255,11 @@ export class StationService {
         }
 
         const updatedStation = await this.stationRepository.update(existingStation.ownerId, id, dataToUpdate);
+        if (!existingStation.active && updatedStation.active) {
+            weatherStationsActive.inc();
+        } else if (existingStation.active && !updatedStation.active) {
+            weatherStationsActive.dec();
+        }
         return await this.mapToDTO(updatedStation);
     }
 
@@ -276,6 +282,10 @@ export class StationService {
             }
         }
 
-        return await this.stationRepository.delete(station.ownerId, id);
+        const deleted = await this.stationRepository.delete(station.ownerId, id);
+        if (deleted && station.active) {
+            weatherStationsActive.dec();
+        }
+        return deleted;
     }
 }

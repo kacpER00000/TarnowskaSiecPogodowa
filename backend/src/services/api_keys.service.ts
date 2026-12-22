@@ -3,6 +3,7 @@ import type { IUserRepository } from "../repositories/user/users.repository.js";
 import type { IStationRepository } from "../repositories/station/stations.repository.js";
 import type { ApiKeyDTO, ApiKeyListDTO, JwtPayload } from "../types/types.js";
 import type { ApiKey } from "../models/api_keys.model.js";
+import { weatherStationsActive } from "../metrics/index.js";
 
 export class ApiKeyService {
     private readonly PAGE_SIZE = 10;
@@ -149,6 +150,9 @@ export class ApiKeyService {
         }
 
         await this.stationRepository.update(ownerId, station.id, { active: true });
+        if (!station.active) {
+            weatherStationsActive.inc();
+        }
         return this.mapToDTO(await this.apiKeyRepository.update(ownerId, id, { stationId }));
     }
 
@@ -163,7 +167,11 @@ export class ApiKeyService {
             throw new Error("Klucz API już jest unieważniony.");
         }
         if (apiKey.stationId) {
+            const station = await this.stationRepository.findById(apiKey.stationId);
             await this.stationRepository.update(apiKey.userId, apiKey.stationId, { active: false });
+            if (station.active) {
+                weatherStationsActive.dec();
+            }
         }
         return await this.apiKeyRepository.delete(apiKey.userId, id);
     }

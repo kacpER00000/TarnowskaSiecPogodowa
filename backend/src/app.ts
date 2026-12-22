@@ -12,6 +12,7 @@ import {
     forecastService,
     meshController,
     meshService,
+    metricsController,
     readingController,
     readingService,
     stationController,
@@ -30,19 +31,31 @@ import cookieParser from "cookie-parser";
 import { parseCookie } from "cookie";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import { jwtConfig } from "./config/jwt.config.js";
+import { metricsMiddleware } from "./middleware/metrics.middleware.js";
+import { authFailuresTotal, cronJobDurationSeconds, cronJobExecutionsTotal, forecastGenerationDurationSeconds, forecastLastSuccessTimestampSeconds, socketIOConnectedClients, socketIOEventsEmittedTotal, telegramCommandsTotal, telegramNotificationsSentTotal, weatherStationsActive } from "./metrics/index.js";
 
 const app = express();
 
 app.use(
     cors({
-        origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
+        origin: process.env.FRONTEND_URL ?? "http://localhost:4000",
         credentials: true,
     })
 );
 app.use(express.json());
 app.use(cookieParser());
-connectToDb();
+app.use(metricsMiddleware);
+connectToDb().then(async () => {
+    try {
+        const stations = await stationService.getAll();
+        const activeCount = stations.filter((station) => station.active).length;
+        weatherStationsActive.set(activeCount);
+    } catch (err) {
+        console.error("Failed to initialize active stations metric:", err);
+    }
+});
 
+app.use("/api/metrics", metricsController.router);
 app.use("/api/auth", authController.router);
 app.use("/api/users", userController.router);
 app.use("/api/meshes", meshController.router);
@@ -58,6 +71,7 @@ const httpServer = http.createServer(app);
 const io = initSocket(httpServer);
 
 io.on("connection", (socket) => {
+    socketIOConnectedClients.inc();
     console.log(`Socket ${socket.id} connected.`);
 
     const rawCookies = socket.handshake.headers.cookie;
@@ -75,6 +89,8 @@ io.on("connection", (socket) => {
                 console.log(`User:${decoded.userId} joined room.`)
             }
         } catch(err) {
+            const reason = err instanceof jwt.TokenExpiredError ? "expired_token" : "invalid_token";
+            authFailuresTotal.inc({ reason });
             console.log(err);
         }
     }
@@ -89,6 +105,7 @@ io.on("connection", (socket) => {
             socket.emit("station-error", {
                 message: error instanceof Error ? error.message : "Failed to join station room.",
             });
+            socketIOEventsEmittedTotal.inc({ event: "station-error" });
         }
     });
 
@@ -96,6 +113,10 @@ io.on("connection", (socket) => {
         socket.leave(`station:${stationId}`);
         console.log(`Socket ${socket.id} left station room:${stationId}`);
     });
+
+    socket.on("disconnect", () => {
+        socketIOConnectedClients.dec();
+    })
 });
 
 const PORT = Number(process.env.PORT) || 8000;
@@ -132,9 +153,11 @@ if (bot) {
                 return await ctx.reply("No weather forecast available for Tarnów.");
             }
             await ctx.reply(message);
+            telegramCommandsTotal.inc({command: 'weather', status: 'success'});
         } catch (error) {
             console.error("Error in /weather:", error);
             await ctx.reply("An error occurred while fetching the weather forecast.");
+            telegramCommandsTotal.inc({command: 'weather', status: 'error'});
         }
     });
 
@@ -150,9 +173,11 @@ if (bot) {
                 .join("\n\n");
 
             await ctx.reply(`Weather meshes:\n\n${message}`);
+            telegramCommandsTotal.inc({command: 'meshes', status: 'success'});
         } catch (error) {
             console.error("Error in /meshes:", error);
             await ctx.reply("An error occurred while fetching weather meshes.");
+            telegramCommandsTotal.inc({command: 'meshes', status: 'error'});
         }
     });
 
@@ -165,6 +190,7 @@ if (bot) {
         try {
             const stations: StationDTO[] = await stationService.getByMeshId(meshId);
             if (!stations || stations.length === 0) {
+                telegramCommandsTotal.inc({command: 'stations', status: 'success'});
                 return await ctx.reply(`No weather stations found in mesh ${meshId}.`);
             }
 
@@ -181,9 +207,11 @@ if (bot) {
                 .join("\n\n");
 
             await ctx.reply(`Weather stations in mesh ${meshId}:\n\n${message}`);
+            telegramCommandsTotal.inc({command: 'stations', status: 'success'});
         } catch (error) {
             console.error("Error in /stations:", error);
             await ctx.reply("An error occurred while fetching weather stations.");
+            telegramCommandsTotal.inc({command: 'stations', status: 'error'});
         }
     });
 
@@ -196,6 +224,7 @@ if (bot) {
         try {
             const latestReadings = await readingService.getLatestByStationId(stationId);
             if (!latestReadings || latestReadings.length === 0) {
+                telegramCommandsTotal.inc({command: 'latest_readings', status: 'success'});
                 return await ctx.reply(`No recent readings found for station ${stationId}.`);
             }
 
@@ -215,11 +244,13 @@ if (bot) {
                 .join("\n\n");
 
             await ctx.reply(`📊 Latest readings for station ${stationId}:\n\n${message}`);
+            telegramCommandsTotal.inc({command: 'latest_readings', status: 'success'});
         } catch (error) {
             if (error instanceof Error) {
                 return await ctx.reply(error.message);
             }
             await ctx.reply("An error occurred while fetching the latest readings.");
+            telegramCommandsTotal.inc({command: 'latest_readings', status: 'error'});
         }
     });
 
@@ -234,10 +265,13 @@ if (bot) {
         try {
             await telegramService.subscribe({ chatId: chatId.toString(), intervalMinutes });
             await ctx.reply(`Successfully subscribed to weather forecast updates (every ${intervalMinutes} min).`);
+            telegramCommandsTotal.inc({command: 'subscribe', status: 'success'});
         } catch (error) {
             if (error instanceof Error) {
+                telegramCommandsTotal.inc({command: 'subscribe', status: 'error'});
                 return await ctx.reply(error.message);
             }
+            telegramCommandsTotal.inc({command: 'subscribe', status: 'error'});
             await ctx.reply("An error occurred during the subscribe operation.");
         }
     });
@@ -253,10 +287,13 @@ if (bot) {
         try {
             await telegramService.update(chatId.toString(), { intervalMinutes: newIntervalMinutes });
             await ctx.reply(`Subscription updated (every ${newIntervalMinutes} min).`);
+            telegramCommandsTotal.inc({command: 'update_subscription', status: 'success'});
         } catch (error) {
             if (error instanceof Error) {
+                telegramCommandsTotal.inc({command: 'update_subscription', status: 'error'});
                 return await ctx.reply(error.message);
             }
+            telegramCommandsTotal.inc({command: 'update_subscription', status: 'error'});
             await ctx.reply("An error occurred while updating the subscription.");
         }
     });
@@ -266,10 +303,13 @@ if (bot) {
         try {
             await telegramService.unsubscribe(chatId.toString());
             await ctx.reply("Successfully unsubscribed from weather forecast updates.");
+            telegramCommandsTotal.inc({command: 'unsubscribe', status: 'success'});
         } catch (error) {
             if (error instanceof Error) {
+                telegramCommandsTotal.inc({command: 'unsubscribe', status: 'error'});
                 return await ctx.reply(error.message);
             }
+            telegramCommandsTotal.inc({command: 'unsubscribe', status: 'error'});
             await ctx.reply("An error occurred during the unsubscribe operation.");
         }
     });
@@ -313,8 +353,10 @@ if (bot) {
                         await bot.telegram.sendMessage(chatId, message);
                     }
                     await telegramService.update(chatId, { lastSentAt: new Date(now) });
+                    telegramNotificationsSentTotal.inc({status: 'success'});
                 } catch (error) {
                     console.error("Deliver message error:", error);
+                    telegramNotificationsSentTotal.inc({status: 'error'});
                 }
             }
         }
@@ -330,18 +372,30 @@ schedule("* * * * *", async () => {
         if (!apiKeyEntry.revokedAt && apiKeyEntry.expiresAt.getTime() <= now) {
             try {
                 await apiKeyService.revoke(apiKeyEntry.id, { userId: apiKeyEntry.userId, role: "admin" });
+                cronJobExecutionsTotal.inc({job: 'Api key expiration', status: 'success'});
             } catch (error) {
                 console.error("API key revocation error:", error);
+                cronJobExecutionsTotal.inc({job: 'Api key expiration', status: 'error'});
+            } finally {
+                const durationMs = Date.now() - now;
+                cronJobDurationSeconds.observe({job: 'Api key expiration'}, durationMs);
             }
         }
     }
 });
 
 schedule("0 * * * *", async () => {
+    const startMs = Date.now();
     try {
         await forecastService.generateNewForecast();
+        cronJobExecutionsTotal.inc({job: 'Forecast generating', status: 'success'});
+        forecastLastSuccessTimestampSeconds.setToCurrentTime();
     } catch (error) {
         console.error("Forecast generation error:", error);
+        cronJobExecutionsTotal.inc({job: 'Forecast generating', status: 'error'});
+    }  finally {
+            const durationMs = Date.now() - startMs;
+            forecastGenerationDurationSeconds.observe({job: 'Forecast generating'}, durationMs);
     }
 });
 

@@ -3,6 +3,7 @@ import type { ReadingService } from "../services/readings.service.js";
 import { AddReadingSchema, MetricTypeSchema } from "../types/types.js";
 import { HttpError } from "./error_handler.js";
 import type { ApiKeyService } from "../services/api_keys.service.js";
+import { authFailuresTotal, weatherReadingsTotal } from "../metrics/index.js";
 
 export class ReadingController {
     public readonly router: Router;
@@ -26,6 +27,7 @@ export class ReadingController {
     private extractApiKey(req: Request): string {
         const apiKey = req.headers["x-api-key"] as string | undefined;
         if (!apiKey) {
+            authFailuresTotal.inc({ reason: "missing_api_key" });
             throw new HttpError(401, "Klucz API jest wymagany do wysłania odczytu.");
         }
         return apiKey;
@@ -109,19 +111,34 @@ export class ReadingController {
     public create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const apiKey = this.extractApiKey(req);
-            const apiKeyEntry = await this.apiKeyService.getByApiKey(apiKey);
+            let apiKeyEntry;
+            try {
+                apiKeyEntry = await this.apiKeyService.getByApiKey(apiKey);
+            } catch (error) {
+                authFailuresTotal.inc({ reason: "invalid_api_key" });
+                throw error;
+            }
             if (
                 apiKeyEntry.revokedAt ||
                 !apiKeyEntry.stationId ||
                 new Date(apiKeyEntry.expiresAt).getTime() <= Date.now()
             ) {
+                if (apiKeyEntry.revokedAt) {
+                    authFailuresTotal.inc({ reason: "revoked_api_key" });
+                } else if (new Date(apiKeyEntry.expiresAt).getTime() <= Date.now()) {
+                    authFailuresTotal.inc({ reason: "expired_api_key" });
+                } else {
+                    authFailuresTotal.inc({ reason: "unassigned_api_key" });
+                }
                 throw new HttpError(403, "Podany klucz API jest nieprawidłowy, wygasł lub został unieważniony.");
             }
             const parsed = AddReadingSchema.parse({ body: req.body });
             const created = await this.readingService.create(apiKeyEntry.stationId, parsed.body);
             await this.apiKeyService.markAsUsed(apiKeyEntry.userId, apiKeyEntry.id);
+            weatherReadingsTotal.inc({status: 'accepted'});
             res.status(201).json(created);
         } catch (error) {
+            weatherReadingsTotal.inc({status: 'rejected'});
             next(error);
         }
     };
