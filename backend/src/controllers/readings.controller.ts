@@ -4,6 +4,7 @@ import { AddReadingSchema, MetricTypeSchema } from "../types/types.js";
 import { HttpError } from "./error_handler.js";
 import type { ApiKeyService } from "../services/api_keys.service.js";
 import { authFailuresTotal, weatherReadingsTotal } from "../metrics/index.js";
+import { logger } from "../logger/logger.js";
 
 export class ReadingController {
     public readonly router: Router;
@@ -136,6 +137,10 @@ export class ReadingController {
             const created = await this.readingService.create(apiKeyEntry.stationId, parsed.body);
             await this.apiKeyService.markAsUsed(apiKeyEntry.userId, apiKeyEntry.id);
             weatherReadingsTotal.inc({status: 'accepted'});
+            logger.info(
+                { readingId: created.id, stationId: apiKeyEntry.stationId, apiKeyId: apiKeyEntry.id },
+                "Weather reading created"
+            );
             res.status(201).json(created);
         } catch (error) {
             weatherReadingsTotal.inc({status: 'rejected'});

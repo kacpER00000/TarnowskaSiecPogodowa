@@ -4,6 +4,7 @@ import type { UpdateStationDTO } from "../repositories/station/stations.reposito
 import { AddStationSchema, UpdateStationSchema } from "../types/types.js";
 import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
+import { logger } from "../logger/logger.js";
 
 export class StationController {
     public readonly router: Router;
@@ -72,6 +73,7 @@ export class StationController {
             const ownerId = req.accessToken!.userId;
             const parsed = AddStationSchema.parse({ body: req.body });
             const created = await this.stationService.create(ownerId, parsed.body);
+            logger.info({ stationId: created.id, ownerId, name: created.name }, "Station created");
             res.status(201).json(created);
         } catch (error) {
             next(error);
@@ -90,6 +92,7 @@ export class StationController {
                 ...(parsed.body.meshId !== undefined && { meshId: parsed.body.meshId }),
             };
             const updated = await this.stationService.update(id, req.accessToken!, updateData);
+            logger.info({ stationId: id, actorId: req.accessToken!.userId }, "Station updated");
             res.status(200).json(updated);
         } catch (error) {
             next(error);
@@ -100,6 +103,7 @@ export class StationController {
         try {
             const id = req.params.id as string;
             await this.stationService.delete(id, req.accessToken!);
+            logger.info({ stationId: id, actorId: req.accessToken!.userId }, "Station deleted");
             res.status(204).send();
         } catch (error) {
             next(error);

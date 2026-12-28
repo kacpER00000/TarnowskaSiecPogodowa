@@ -5,6 +5,7 @@ import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
 import { getIO } from "../socket.js";
 import { socketIOEventsEmittedTotal } from "../metrics/index.js";
+import { logger } from "../logger/logger.js";
 
 export class UserController {
     public readonly router: Router;
@@ -68,6 +69,7 @@ export class UserController {
             const parsed = UpdateUserSchema.parse({ body: req.body });
             await this.userService.updateUser(id, req.accessToken!, parsed.body);
             const updatedUser = await this.userService.getUserInfo(id, req.accessToken!);
+            logger.info({ targetUserId: id, actorId: req.accessToken!.userId }, "User updated");
             res.status(200).json(updatedUser);
         } catch (error) {
             next(error);
@@ -90,6 +92,7 @@ export class UserController {
                     io.in(`user:${id}`).socketsLeave(`user:${id}`);
                 }
             }
+            logger.info({ targetUserId: id, actorId: req.accessToken!.userId, active }, "User active status changed");
             res.status(200).json({ message: "User active status updated.", active });
         } catch (error) {
             next(error);
@@ -100,6 +103,7 @@ export class UserController {
         try {
             const id = req.params.id as string;
             await this.userService.deleteUser(id, req.accessToken!);
+            logger.info({ targetUserId: id, actorId: req.accessToken!.userId }, "User deleted");
             res.status(204).send();
         } catch (error) {
             next(error);

@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import type { WeatherService } from "../services/weather.service.js";
 import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
+import { logger } from "../logger/logger.js";
 
 export class WeatherController {
     public readonly router: Router;
@@ -37,6 +38,7 @@ export class WeatherController {
             if (!created) {
                 throw new HttpError(404, "Brak odczytów z aktywnych stacji do wyliczenia pogody.");
             }
+            logger.info({ weatherId: created.id, actorId: req.accessToken!.userId }, "Current weather added");
             res.status(201).json(created);
         } catch (error) {
             next(error);

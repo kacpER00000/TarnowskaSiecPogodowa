@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import type { ApiKeyService } from "../services/api_keys.service.js";
 import { HttpError } from "./error_handler.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
+import { logger } from "../logger/logger.js";
 
 export class ApiKeyController {
     public readonly router: Router;
@@ -78,6 +79,7 @@ export class ApiKeyController {
         try {
             const ownerId = req.accessToken!.userId;
             const created = await this.apiKeyService.create(ownerId);
+            logger.info({ apiKeyId: created.id, ownerId }, "API key created");
             res.status(201).json(created);
         } catch (error) {
             next(error);
@@ -93,6 +95,7 @@ export class ApiKeyController {
                 throw new HttpError(400, "Pole 'stationId' jest wymagane w treści żądania.");
             }
             const updated = await this.apiKeyService.assign(ownerId, id, stationId);
+            logger.info({ apiKeyId: id, stationId, ownerId }, "API key assigned to station");
             res.status(200).json(updated);
         } catch (error) {
             next(error);
@@ -103,6 +106,7 @@ export class ApiKeyController {
         try {
             const id = req.params.id as string;
             await this.apiKeyService.revoke(id, req.accessToken!);
+            logger.info({ apiKeyId: id, actorId: req.accessToken!.userId }, "API key revoked");
             res.status(204).send();
         } catch (error) {
             next(error);

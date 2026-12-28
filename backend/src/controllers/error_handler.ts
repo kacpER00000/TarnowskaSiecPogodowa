@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
+import { logger } from "../logger/logger.js";
 
 export class HttpError extends Error {
     constructor(
@@ -67,8 +68,18 @@ export function resolveStatusCode(error: unknown): number {
     return 500;
 }
 
-export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
     const statusCode = resolveStatusCode(err);
+
+    logger.error(
+        {
+            err,
+            method: req.method,
+            url: req.originalUrl,
+            ip: req.ip
+        },
+        "Unhandled request error"
+    )
 
     if (err instanceof ZodError) {
         res.status(400).json({

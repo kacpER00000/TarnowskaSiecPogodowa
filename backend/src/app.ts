@@ -33,6 +33,7 @@ import jwt, { type JwtPayload } from "jsonwebtoken";
 import { jwtConfig } from "./config/jwt.config.js";
 import { metricsMiddleware } from "./middleware/metrics.middleware.js";
 import { authFailuresTotal, cronJobDurationSeconds, cronJobExecutionsTotal, forecastGenerationDurationSeconds, forecastLastSuccessTimestampSeconds, socketIOConnectedClients, socketIOEventsEmittedTotal, telegramCommandsTotal, telegramNotificationsSentTotal, weatherStationsActive } from "./metrics/index.js";
+import { httpLogger } from "./logger/http_logger.js";
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use(
 );
 app.use(express.json());
 app.use(cookieParser());
+app.use(httpLogger);
 app.use(metricsMiddleware);
 connectToDb().then(async () => {
     try {

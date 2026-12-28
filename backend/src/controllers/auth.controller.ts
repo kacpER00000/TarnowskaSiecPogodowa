@@ -7,6 +7,7 @@ import { verifyToken } from "../middleware/auth.middleware.js";
 import { jwtConfig } from "../config/jwt.config.js";
 import { getIO } from "../socket.js";
 import { authFailuresTotal, socketIOEventsEmittedTotal } from "../metrics/index.js";
+import { logger } from "../logger/logger.js";
 
 export class AuthController {
     public readonly router: Router;
@@ -36,6 +37,7 @@ export class AuthController {
             socketIOEventsEmittedTotal.inc({ event: "logout" });
             io.in(`user:${userId}`).socketsLeave(`user:${userId}`);
         }
+        logger.info({ userId: _req.accessToken?.userId }, "User logged out");
         res.status(200).json({ message: "Successfully logout." });
     };
 
@@ -43,6 +45,7 @@ export class AuthController {
         try {
             const parsed = RegisterUserSchema.parse({ body: req.body });
             const createdUser = await this.userService.addUser(parsed.body);
+            logger.info({ userId: createdUser.userId, login: createdUser.login, role: createdUser.role }, "User registered");
             res.status(201).json(createdUser);
         } catch (error) {
             next(error);
@@ -75,6 +78,7 @@ export class AuthController {
                 maxAge: 60 * 60 * 1000,
                 path: "/",
             });
+            logger.info({ userId: user.userId, role: user.role }, "User logged in");
             res.status(200).json({ message: "Successfully login." });
         } catch (error) {
             next(error);

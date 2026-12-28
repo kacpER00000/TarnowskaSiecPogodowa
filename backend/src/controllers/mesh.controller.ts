@@ -3,6 +3,7 @@ import type { MeshService } from "../services/mesh.service.js";
 import { CreateMeshSchema, UpdateMeshSchema } from "../types/types.js";
 import { verifyToken } from "../middleware/auth.middleware.js";
 import { HttpError } from "./error_handler.js";
+import { logger } from "../logger/logger.js";
 
 export class MeshController {
     public readonly router: Router;
@@ -54,6 +55,7 @@ export class MeshController {
             const ownerId = req.accessToken!.userId;
             const parsed = CreateMeshSchema.parse({ body: req.body });
             const created = await this.meshService.create(ownerId, parsed.body);
+            logger.info({ meshId: created.id, ownerId, name: created.name }, "Mesh created");
             res.status(201).json(created);
         } catch (error) {
             next(error);
@@ -65,6 +67,7 @@ export class MeshController {
             const id = req.params.id as string;
             const parsed = UpdateMeshSchema.parse({ body: req.body });
             const updated = await this.meshService.update(id, req.accessToken!, parsed.body);
+            logger.info({ meshId: id, actorId: req.accessToken!.userId }, "Mesh updated");
             res.status(200).json(updated);
         } catch (error) {
             next(error);
@@ -75,6 +78,7 @@ export class MeshController {
         try {
             const id = req.params.id as string;
             await this.meshService.delete(id, req.accessToken!);
+            logger.info({ meshId: id, actorId: req.accessToken!.userId }, "Mesh deleted");
             res.status(204).send();
         } catch (error) {
             next(error);
@@ -99,6 +103,7 @@ export class MeshController {
 
             const id = req.params.id as string;
             await this.meshService.deleteStationsFromMesh(id, req.accessToken!, stationIds);
+            logger.info({ meshId: id, actorId: req.accessToken!.userId, stationIds }, "Stations removed from mesh");
             res.status(204).send();
         } catch (error) {
             next(error);
