@@ -1,5 +1,5 @@
-import type { User } from "./users.model.js";
 import type { Mesh } from "./mesh.model.js";
+import type { PublicUser } from "./users.model.js";
 
 export interface Station {
     id: string;
@@ -10,7 +10,7 @@ export interface Station {
     active: boolean;
     ownerId: string | null;
     meshId: string | null;
-    owner?: User | null;
+    owner?: PublicUser | null;
     mesh?: Mesh | null;
     createdAt: Date;
     updatedAt: Date;

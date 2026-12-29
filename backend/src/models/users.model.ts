@@ -7,3 +7,5 @@ export interface User {
     role: string;
     active: boolean;
 }
+
+export type PublicUser = Omit<User, "passwordHash">;

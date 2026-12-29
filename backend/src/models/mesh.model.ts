@@ -1,11 +1,11 @@
-import type { User } from "./users.model.js";
+import type { PublicUser, User } from "./users.model.js";
 
 export interface Mesh {
     id: string;
     name: string;
     description: string;
     ownerId: string | null;
-    owner?: User | null;
+    owner?: PublicUser | null;
     createdAt: Date;
     updatedAt: Date;
 }

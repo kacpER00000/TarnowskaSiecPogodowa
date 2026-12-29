@@ -1,15 +1,40 @@
 import type { IMeshRepository, UpdateMeshDTO } from "./mesh.repository.js";
 import type { Mesh } from "../../models/mesh.model.js";
+import type { PublicUser } from "../../models/users.model.js";
 import type { CreateMeshRequest } from "../../types/types.js";
+import type { IUserRepository } from "../user/users.repository.js";
 
 export class MockMeshRepository implements IMeshRepository {
     private static lastId = 0;
 
-    constructor(private meshes: Mesh[] = []) {
+    constructor(
+        private meshes: Mesh[] = [],
+        private readonly userRepository?: IUserRepository
+    ) {
         MockMeshRepository.lastId = Math.max(MockMeshRepository.lastId, meshes.length);
     }
 
-    public create(ownerId: string, data: CreateMeshRequest): Promise<Mesh> {
+    private async populateMesh(mesh: Mesh): Promise<Mesh> {
+        let owner: PublicUser | null = null;
+        if (mesh.ownerId && this.userRepository) {
+            try {
+                const user = await this.userRepository.findById(mesh.ownerId);
+                owner = {
+                    id: user.id,
+                    email: user.email,
+                    login: user.login,
+                    birthdate: user.birthdate,
+                    role: user.role,
+                    active: user.active,
+                };
+            } catch {
+                owner = null;
+            }
+        }
+        return { ...mesh, owner };
+    }
+
+    public async create(ownerId: string, data: CreateMeshRequest): Promise<Mesh> {
         MockMeshRepository.lastId++;
         const now = new Date();
         const mesh: Mesh = {
@@ -20,7 +45,7 @@ export class MockMeshRepository implements IMeshRepository {
             updatedAt: now,
         };
         this.meshes.push(mesh);
-        return Promise.resolve(mesh);
+        return this.populateMesh(mesh);
     }
 
     public delete(ownerId: string | null, id: string): Promise<boolean> {
@@ -35,19 +60,19 @@ export class MockMeshRepository implements IMeshRepository {
         return Promise.resolve(true);
     }
 
-    public findAll(): Promise<Mesh[]> {
-        return Promise.resolve(this.meshes);
+    public async findAll(): Promise<Mesh[]> {
+        return Promise.all(this.meshes.map((mesh) => this.populateMesh(mesh)));
     }
 
-    public findById(id: string): Promise<Mesh> {
+    public async findById(id: string): Promise<Mesh> {
         const mesh = this.meshes.find((item) => item.id === id);
         if (!mesh) {
             throw new Error("Sieć mesh nie istnieje.");
         }
-        return Promise.resolve(mesh);
+        return this.populateMesh(mesh);
     }
 
-    public update(ownerId: string | null, id: string, data: UpdateMeshDTO): Promise<Mesh> {
+    public async update(ownerId: string | null, id: string, data: UpdateMeshDTO): Promise<Mesh> {
         const mesh = this.meshes.find((item) => item.id === id);
         if (!mesh) {
             throw new Error("Sieć mesh nie istnieje.");
@@ -61,6 +86,6 @@ export class MockMeshRepository implements IMeshRepository {
             updatedAt: new Date(),
         };
         this.meshes = this.meshes.map((item) => (updatedMesh.id === item.id ? updatedMesh : item));
-        return Promise.resolve(updatedMesh);
+        return this.populateMesh(updatedMesh);
     }
 }

@@ -17,7 +17,7 @@ export class StationService {
         private readonly apiKeyRepository?: IApiKeyRepository
     ) {}
 
-    private async mapToDTO(station: Station): Promise<StationDTO> {
+    private mapToDTO(station: Station): StationDTO {
         let owner: UserDTO | null = null;
         if (station.owner !== undefined) {
             if (station.owner) {
@@ -29,20 +29,6 @@ export class StationService {
                     role: station.owner.role,
                     active: station.owner.active,
                 };
-            }
-        } else if (station.ownerId) {
-            try {
-                const user = await this.userRepository.findById(station.ownerId);
-                owner = {
-                    userId: user.id,
-                    email: user.email,
-                    login: user.login,
-                    birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
-                    role: user.role,
-                    active: user.active,
-                };
-            } catch {
-                owner = null;
             }
         }
 
@@ -61,20 +47,6 @@ export class StationService {
                             active: station.mesh.owner.active,
                         };
                     }
-                } else if (station.mesh.ownerId) {
-                    try {
-                        const user = await this.userRepository.findById(station.mesh.ownerId);
-                        meshOwner = {
-                            userId: user.id,
-                            email: user.email,
-                            login: user.login,
-                            birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
-                            role: user.role,
-                            active: user.active,
-                        };
-                    } catch {
-                        meshOwner = null;
-                    }
                 }
 
                 mesh = {
@@ -83,34 +55,6 @@ export class StationService {
                     description: station.mesh.description,
                     owner: meshOwner,
                 };
-            }
-        } else if (station.meshId && this.meshRepository) {
-            try {
-                const foundMesh = await this.meshRepository.findById(station.meshId);
-                let meshOwner: UserDTO | null = null;
-                if (foundMesh.ownerId) {
-                    try {
-                        const user = await this.userRepository.findById(foundMesh.ownerId);
-                        meshOwner = {
-                            userId: user.id,
-                            email: user.email,
-                            login: user.login,
-                            birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
-                            role: user.role,
-                            active: user.active,
-                        };
-                    } catch {
-                        meshOwner = null;
-                    }
-                }
-                mesh = {
-                    id: foundMesh.id,
-                    name: foundMesh.name,
-                    description: foundMesh.description,
-                    owner: meshOwner,
-                };
-            } catch {
-                mesh = null;
             }
         }
 
@@ -170,7 +114,7 @@ export class StationService {
 
     public async getAll(search?: string): Promise<StationDTO[]> {
         const stations = await this.stationRepository.findAll();
-        const stationDTOs = await Promise.all(stations.map((station) => this.mapToDTO(station)));
+        const stationDTOs = stations.map((station) => this.mapToDTO(station));
         return this.filterStationsBySearch(stationDTOs, search);
     }
 
@@ -181,13 +125,13 @@ export class StationService {
 
     public async getById(id: string): Promise<StationDTO> {
         const station = await this.stationRepository.findById(id);
-        return await this.mapToDTO(station);
+        return this.mapToDTO(station);
     }
 
     public async getByOwnerId(ownerId: string, search?: string): Promise<StationDTO[]> {
         await this.userRepository.findById(ownerId);
         const stations = await this.stationRepository.findByOwnerId(ownerId);
-        const stationDTOs = await Promise.all(stations.map((station) => this.mapToDTO(station)));
+        const stationDTOs = stations.map((station) => this.mapToDTO(station));
         return this.filterStationsBySearch(stationDTOs, search);
     }
 
@@ -201,7 +145,7 @@ export class StationService {
             await this.meshRepository.findById(meshId);
         }
         const stations = await this.stationRepository.findByMeshId(meshId);
-        const stationDTOs = await Promise.all(stations.map((station) => this.mapToDTO(station)));
+        const stationDTOs = stations.map((station) => this.mapToDTO(station));
         return this.filterStationsBySearch(stationDTOs, search);
     }
 

@@ -1,15 +1,53 @@
 import type { IStationRepository, UpdateStationDTO } from "./stations.repository.js";
 import type { Station } from "../../models/stations.model.js";
+import type { PublicUser } from "../../models/users.model.js";
+import type { Mesh } from "../../models/mesh.model.js";
 import type { AddStationRequest } from "../../types/types.js";
+import type { IUserRepository } from "../user/users.repository.js";
+import type { IMeshRepository } from "../mesh/mesh.repository.js";
 
 export class MockStationRepository implements IStationRepository {
     private static lastId = 0;
 
-    constructor(private stations: Station[] = []) {
+    constructor(
+        private stations: Station[] = [],
+        private readonly userRepository?: IUserRepository,
+        private readonly meshRepository?: IMeshRepository
+    ) {
         MockStationRepository.lastId = Math.max(MockStationRepository.lastId, stations.length);
     }
 
-    public create(ownerId: string, data: AddStationRequest): Promise<Station> {
+    private async populateStation(station: Station): Promise<Station> {
+        let owner: PublicUser | null = null;
+        if (station.ownerId && this.userRepository) {
+            try {
+                const user = await this.userRepository.findById(station.ownerId);
+                owner = {
+                    id: user.id,
+                    email: user.email,
+                    login: user.login,
+                    birthdate: user.birthdate,
+                    role: user.role,
+                    active: user.active,
+                };
+            } catch {
+                owner = null;
+            }
+        }
+
+        let mesh: Mesh | null = null;
+        if (station.meshId && this.meshRepository) {
+            try {
+                mesh = await this.meshRepository.findById(station.meshId);
+            } catch {
+                mesh = null;
+            }
+        }
+
+        return { ...station, owner, mesh };
+    }
+
+    public async create(ownerId: string, data: AddStationRequest): Promise<Station> {
         const now = new Date();
         MockStationRepository.lastId++;
         const station: Station = {
@@ -21,7 +59,7 @@ export class MockStationRepository implements IStationRepository {
             updatedAt: now,
         };
         this.stations.push(station);
-        return Promise.resolve(station);
+        return this.populateStation(station);
     }
 
     public delete(ownerId: string | null, id: string): Promise<boolean> {
@@ -37,29 +75,29 @@ export class MockStationRepository implements IStationRepository {
         return Promise.resolve(true);
     }
 
-    public findAll(): Promise<Station[]> {
-        return Promise.resolve(this.stations);
+    public async findAll(): Promise<Station[]> {
+        return Promise.all(this.stations.map((station) => this.populateStation(station)));
     }
 
-    public findById(id: string): Promise<Station> {
+    public async findById(id: string): Promise<Station> {
         const station = this.stations.find((item) => item.id === id);
         if (!station) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
-        return Promise.resolve(station);
+        return this.populateStation(station);
     }
 
-    public findByOwnerId(ownerId: string): Promise<Station[]> {
+    public async findByOwnerId(ownerId: string): Promise<Station[]> {
         const stations = this.stations.filter((item) => item.ownerId === ownerId);
-        return Promise.resolve(stations);
+        return Promise.all(stations.map((station) => this.populateStation(station)));
     }
 
-    public findByMeshId(meshId: string): Promise<Station[]> {
+    public async findByMeshId(meshId: string): Promise<Station[]> {
         const stations = this.stations.filter((item) => item.meshId === meshId);
-        return Promise.resolve(stations);
+        return Promise.all(stations.map((station) => this.populateStation(station)));
     }
 
-    public update(ownerId: string | null, id: string, data: UpdateStationDTO): Promise<Station> {
+    public async update(ownerId: string | null, id: string, data: UpdateStationDTO): Promise<Station> {
         const station = this.stations.find((item) => item.id === id);
         if (!station) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
@@ -73,6 +111,6 @@ export class MockStationRepository implements IStationRepository {
             updatedAt: new Date(),
         };
         this.stations = this.stations.map((item) => (updatedStation.id === item.id ? updatedStation : item));
-        return Promise.resolve(updatedStation);
+        return this.populateStation(updatedStation);
     }
 }

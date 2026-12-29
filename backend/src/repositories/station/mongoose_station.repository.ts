@@ -1,89 +1,113 @@
-import { isValidObjectId, Types } from "mongoose";
+import { isValidObjectId, Types, type PipelineStage } from "mongoose";
 import type { IStationRepository, UpdateStationDTO } from "./stations.repository.js";
 import type { Station } from "../../models/stations.model.js";
-import type { User } from "../../models/users.model.js";
+import type { PublicUser } from "../../models/users.model.js";
 import type { Mesh } from "../../models/mesh.model.js";
 import type { AddStationRequest } from "../../types/types.js";
 import { StationModel, type IStationDocument } from "../../schemas/stations.schema.js";
 import type { IUserDocument } from "../../schemas/users.schema.js";
 import type { IMeshDocument } from "../../schemas/mesh.schema.js";
 
-type LeanStation = IStationDocument & { _id: Types.ObjectId };
-type PopulatedUserDoc = IUserDocument & { _id: Types.ObjectId };
-type PopulatedMeshDoc = Omit<IMeshDocument, "ownerId"> & {
+type AggregatedUser = Omit<IUserDocument, "passwordHash"> & {
     _id: Types.ObjectId;
-    ownerId: PopulatedUserDoc | Types.ObjectId | null;
-};
-type PopulatedLeanStation = Omit<IStationDocument, "ownerId" | "meshId"> & {
-    _id: Types.ObjectId;
-    ownerId: PopulatedUserDoc | Types.ObjectId | null;
-    meshId: PopulatedMeshDoc | Types.ObjectId | null;
 };
 
-const STATION_POPULATE = [{ path: "ownerId" }, { path: "meshId", populate: { path: "ownerId" } }];
+type AggregatedMesh = IMeshDocument & {
+    _id: Types.ObjectId;
+    owner?: AggregatedUser;
+};
 
-function isPopulatedUser(value: PopulatedUserDoc | Types.ObjectId | null): value is PopulatedUserDoc {
-    return value !== null && !(value instanceof Types.ObjectId) && "login" in value;
-}
+type AggregatedStation = IStationDocument & {
+    _id: Types.ObjectId;
+    owner?: AggregatedUser;
+    mesh?: AggregatedMesh;
+};
 
-function isPopulatedMesh(value: PopulatedMeshDoc | Types.ObjectId | null): value is PopulatedMeshDoc {
-    return value !== null && !(value instanceof Types.ObjectId) && "name" in value;
-}
+const STATION_LOOKUP_PIPELINE: PipelineStage[] = [
+    {
+        $lookup: {
+            from: "users",
+            localField: "ownerId",
+            foreignField: "_id",
+            pipeline: [{ $project: { passwordHash: 0 } }],
+            as: "owner",
+        },
+    },
+    {
+        $unwind: {
+            path: "$owner",
+            preserveNullAndEmptyArrays: true,
+        },
+    },
+    {
+        $lookup: {
+            from: "mesh",
+            localField: "meshId",
+            foreignField: "_id",
+            pipeline: [
+                {
+                    $lookup: {
+                        from: "users",
+                        localField: "ownerId",
+                        foreignField: "_id",
+                        pipeline: [{ $project: { passwordHash: 0 } }],
+                        as: "owner",
+                    },
+                },
+                {
+                    $unwind: {
+                        path: "$owner",
+                        preserveNullAndEmptyArrays: true,
+                    },
+                },
+            ],
+            as: "mesh",
+        },
+    },
+    {
+        $unwind: {
+            path: "$mesh",
+            preserveNullAndEmptyArrays: true,
+        },
+    },
+];
 
 export class MongooseStationRepository implements IStationRepository {
-    private mapToModel(doc: PopulatedLeanStation): Station {
-        let ownerId: string | null = null;
-        let owner: User | null = null;
 
-        if (isPopulatedUser(doc.ownerId)) {
-            ownerId = doc.ownerId._id.toString();
-            owner = {
-                id: doc.ownerId._id.toString(),
-                email: doc.ownerId.email,
-                login: doc.ownerId.login,
-                passwordHash: doc.ownerId.passwordHash,
-                birthdate: doc.ownerId.birthdate,
-                role: doc.ownerId.role,
-                active: doc.ownerId.active,
-            };
-        } else if (doc.ownerId) {
-            ownerId = doc.ownerId.toString();
-        }
+    private mapToModel(doc: AggregatedStation): Station {
+        const owner: PublicUser | null = doc.owner
+        ? {
+              id: doc.owner._id.toString(),
+              email: doc.owner.email,
+              login: doc.owner.login,
+              birthdate: doc.owner.birthdate,
+              role: doc.owner.role,
+              active: doc.owner.active,
+          }
+        : null;
 
-        let meshId: string | null = null;
-        let mesh: Mesh | null = null;
-
-        if (isPopulatedMesh(doc.meshId)) {
-            meshId = doc.meshId._id.toString();
-            let meshOwnerId: string | null = null;
-            let meshOwner: User | null = null;
-            if (isPopulatedUser(doc.meshId.ownerId)) {
-                meshOwnerId = doc.meshId.ownerId._id.toString();
-                meshOwner = {
-                    id: doc.meshId.ownerId._id.toString(),
-                    email: doc.meshId.ownerId.email,
-                    login: doc.meshId.ownerId.login,
-                    passwordHash: doc.meshId.ownerId.passwordHash,
-                    birthdate: doc.meshId.ownerId.birthdate,
-                    role: doc.meshId.ownerId.role,
-                    active: doc.meshId.ownerId.active,
-                };
-            } else if (doc.meshId.ownerId) {
-                meshOwnerId = doc.meshId.ownerId.toString();
+        const meshOwner: PublicUser | null = doc.mesh?.owner
+            ? {
+                id: doc.mesh.owner._id.toString(),
+                email: doc.mesh.owner.email,
+                login: doc.mesh.owner.login,
+                birthdate: doc.mesh.owner.birthdate,
+                role: doc.mesh.owner.role,
+                active: doc.mesh.owner.active,
             }
+            : null;
 
-            mesh = {
-                id: doc.meshId._id.toString(),
-                name: doc.meshId.name,
-                description: doc.meshId.description,
-                ownerId: meshOwnerId,
+        const mesh: Mesh | null = doc.mesh
+            ? {
+                id: doc.mesh._id.toString(),
+                name: doc.mesh.name,
+                description: doc.mesh.description,
+                ownerId: doc.mesh.ownerId ? doc.mesh.ownerId.toString() : null,
                 owner: meshOwner,
-                createdAt: doc.meshId.createdAt,
-                updatedAt: doc.meshId.updatedAt,
-            };
-        } else if (doc.meshId) {
-            meshId = doc.meshId.toString();
-        }
+                createdAt: doc.mesh.createdAt,
+                updatedAt: doc.mesh.updatedAt,
+            }
+            : null;
 
         return {
             id: doc._id.toString(),
@@ -92,8 +116,8 @@ export class MongooseStationRepository implements IStationRepository {
             lng: doc.lng,
             elevation: doc.elevation,
             active: doc.active,
-            ownerId,
-            meshId,
+            ownerId: doc.ownerId ? doc.ownerId.toString() : null,
+            meshId: doc.meshId ? doc.meshId.toString() : null,
             owner,
             mesh,
             createdAt: doc.createdAt,
@@ -119,15 +143,14 @@ export class MongooseStationRepository implements IStationRepository {
             meshId: new Types.ObjectId(data.meshId),
         });
 
-        await createdStation.populate(STATION_POPULATE);
-        return this.mapToModel(createdStation.toObject() as unknown as PopulatedLeanStation);
+        return this.findById(createdStation._id.toString());
     }
 
     public async delete(ownerId: string | null, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
-        const station = await StationModel.findById(id).lean<LeanStation | null>();
+        const station = await this.findById(id);
         if (!station) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
@@ -135,12 +158,12 @@ export class MongooseStationRepository implements IStationRepository {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
-        await StationModel.findByIdAndUpdate(id, { $set: { active: false } });
-        return true;
+        const result = await StationModel.updateOne({ _id: new Types.ObjectId(id) }, { $set: { active: false } });
+        return result.matchedCount > 0;
     }
 
     public async findAll(): Promise<Station[]> {
-        const stations = await StationModel.find().populate(STATION_POPULATE).lean<PopulatedLeanStation[]>();
+        const stations = await StationModel.aggregate<AggregatedStation>(STATION_LOOKUP_PIPELINE);
         return stations.map((s) => this.mapToModel(s));
     }
 
@@ -148,7 +171,14 @@ export class MongooseStationRepository implements IStationRepository {
         if (!isValidObjectId(id)) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
-        const station = await StationModel.findById(id).populate(STATION_POPULATE).lean<PopulatedLeanStation | null>();
+        const [station] = await StationModel.aggregate<AggregatedStation>([
+            {
+                $match: {
+                    _id: new Types.ObjectId(id)
+                }
+            },
+            ...STATION_LOOKUP_PIPELINE
+        ]);
         if (!station) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
@@ -159,11 +189,14 @@ export class MongooseStationRepository implements IStationRepository {
         if (!isValidObjectId(ownerId)) {
             return [];
         }
-        const stations = await StationModel.find({
-            ownerId: new Types.ObjectId(ownerId),
-        })
-            .populate(STATION_POPULATE)
-            .lean<PopulatedLeanStation[]>();
+        const stations = await StationModel.aggregate<AggregatedStation>([
+            {
+                $match: {
+                    ownerId: new Types.ObjectId(ownerId)
+                }
+            },
+            ...STATION_LOOKUP_PIPELINE
+        ]);
         return stations.map((s) => this.mapToModel(s));
     }
 
@@ -171,11 +204,14 @@ export class MongooseStationRepository implements IStationRepository {
         if (!isValidObjectId(meshId)) {
             return [];
         }
-        const stations = await StationModel.find({
-            meshId: new Types.ObjectId(meshId),
-        })
-            .populate(STATION_POPULATE)
-            .lean<PopulatedLeanStation[]>();
+        const stations = await StationModel.aggregate<AggregatedStation>([
+            {
+                $match: {
+                    meshId: new Types.ObjectId(meshId)
+                }
+            },
+            ...STATION_LOOKUP_PIPELINE
+        ]);
         return stations.map((s) => this.mapToModel(s));
     }
 
@@ -183,10 +219,7 @@ export class MongooseStationRepository implements IStationRepository {
         if (!isValidObjectId(id)) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
-        const station = await StationModel.findById(id).lean<LeanStation | null>();
-        if (!station) {
-            throw new Error(`Nie znaleziono stacji o ID ${id}.`);
-        }
+        const station = await this.findById(id);
         if (ownerId !== null && station.ownerId?.toString() !== ownerId) {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
@@ -220,13 +253,15 @@ export class MongooseStationRepository implements IStationRepository {
             }
         }
 
-        const updatedStation = await StationModel.findByIdAndUpdate(id, { $set: updatePayload }, { new: true })
-            .populate(STATION_POPULATE)
-            .lean<PopulatedLeanStation | null>();
+        const result = await StationModel.updateOne(
+            { _id: new Types.ObjectId(id) },
+            { $set: updatePayload }
+        );
 
-        if (!updatedStation) {
+        if (result.matchedCount === 0) {
             throw new Error(`Nie znaleziono stacji o ID ${id}.`);
         }
-        return this.mapToModel(updatedStation);
+        
+        return this.findById(id);
     }
 }

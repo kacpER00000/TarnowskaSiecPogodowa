@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { ApiKey } from "../models/api_keys.model.js";
 import type { WeatherPrediction } from "../predictor/weather_predictor.js";
+import type { IUserDocument } from "../schemas/users.schema.js";
+import type { Types } from "mongoose";
+import type { IMeshDocument } from "../schemas/mesh.schema.js";
+import type { IStationDocument } from "../schemas/stations.schema.js";
 
 export const RegisterUserSchema = z.object({
     body: z.object({
@@ -51,8 +55,8 @@ export type CreateMeshRequest = z.infer<typeof CreateMeshSchema>["body"];
 
 export const UpdateMeshSchema = z.object({
     body: z.object({
-        name: z.string(),
-        description: z.string(),
+        name: z.string().optional(),
+        description: z.string().optional(),
     }),
 });
 

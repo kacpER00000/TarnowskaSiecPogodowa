@@ -102,8 +102,8 @@ export async function createTestApp(options?: { seedForecast?: boolean }): Promi
         : [];
 
     const userRepo = new MockUserRepository([adminUser, regularUser, otherUser]);
-    const meshRepo = new MockMeshRepository([]);
-    const stationRepo = new MockStationRepository([]);
+    const meshRepo = new MockMeshRepository([], userRepo);
+    const stationRepo = new MockStationRepository([], userRepo, meshRepo);
     const apiKeyRepo = new MockApiKeyRepository([]);
     const readingRepo = new MockReadingRepository([]);
     const forecastRepo = new MockForecastRepository(initialForecasts);

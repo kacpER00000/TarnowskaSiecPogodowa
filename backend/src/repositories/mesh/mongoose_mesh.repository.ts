@@ -1,47 +1,57 @@
-import { isValidObjectId, Types } from "mongoose";
+import { isValidObjectId, Types, type PipelineStage } from "mongoose";
 import type { IMeshRepository } from "./mesh.repository.js";
 import type { Mesh } from "../../models/mesh.model.js";
-import type { User } from "../../models/users.model.js";
+import type { PublicUser } from "../../models/users.model.js";
 import type { CreateMeshRequest, UpdateMeshRequest } from "../../types/types.js";
 import { MeshModel, type IMeshDocument } from "../../schemas/mesh.schema.js";
 import type { IUserDocument } from "../../schemas/users.schema.js";
 
-type LeanMesh = IMeshDocument & { _id: Types.ObjectId };
-type PopulatedUserDoc = IUserDocument & { _id: Types.ObjectId };
-type PopulatedLeanMesh = Omit<IMeshDocument, "ownerId"> & {
-    _id: Types.ObjectId;
-    ownerId: PopulatedUserDoc | Types.ObjectId | null;
-};
-
-function isPopulatedUser(value: PopulatedUserDoc | Types.ObjectId | null): value is PopulatedUserDoc {
-    return value !== null && !(value instanceof Types.ObjectId) && "login" in value;
+type AggregatedUser = Omit<IUserDocument, 'passwordHash'> & {
+    _id: Types.ObjectId,
 }
 
-export class MongooseMeshRepository implements IMeshRepository {
-    private mapToModel(doc: PopulatedLeanMesh): Mesh {
-        let ownerId: string | null = null;
-        let owner: User | null = null;
+type AggregatedMesh = IMeshDocument & {
+    _id: Types.ObjectId,
+    owner: AggregatedUser
+}
 
-        if (isPopulatedUser(doc.ownerId)) {
-            ownerId = doc.ownerId._id.toString();
-            owner = {
-                id: doc.ownerId._id.toString(),
-                email: doc.ownerId.email,
-                login: doc.ownerId.login,
-                passwordHash: doc.ownerId.passwordHash,
-                birthdate: doc.ownerId.birthdate,
-                role: doc.ownerId.role,
-                active: doc.ownerId.active,
-            };
-        } else if (doc.ownerId) {
-            ownerId = doc.ownerId.toString();
+const MESH_LOOKUP_PIPELINE: PipelineStage[] = [
+    {
+        $lookup: {
+            from: 'users',
+            localField: 'ownerId',
+            foreignField: '_id',
+            pipeline: [{ $project: { passwordHash: 0} }],
+            as: 'owner'
         }
+    },
+    {
+        $unwind: {
+            path: "$owner",
+            preserveNullAndEmptyArrays: true
+        }
+    }
+]
 
+export class MongooseMeshRepository implements IMeshRepository {
+    
+    private mapToModel(doc: AggregatedMesh): Mesh {
+        const owner: PublicUser | null = doc.owner
+        ? {
+                id: doc.owner._id.toString(),
+                email: doc.owner.email,
+                login: doc.owner.login,
+                birthdate: doc.owner.birthdate,
+                role: doc.owner.role,
+                active: doc.owner.active,
+            }
+        : null;
+        
         return {
             id: doc._id.toString(),
             name: doc.name,
             description: doc.description,
-            ownerId,
+            ownerId: doc.ownerId ? doc.ownerId?.toString() : null,
             owner,
             createdAt: doc.createdAt,
             updatedAt: doc.updatedAt,
@@ -52,23 +62,22 @@ export class MongooseMeshRepository implements IMeshRepository {
         if (!isValidObjectId(ownerId)) {
             throw new Error("Nieprawidłowy identyfikator właściciela (ownerId).");
         }
+
         const createdMesh = await MeshModel.create({
             name: data.name,
             description: data.description,
             ownerId: new Types.ObjectId(ownerId),
         });
-        await createdMesh.populate("ownerId");
-        return this.mapToModel(createdMesh.toObject() as unknown as PopulatedLeanMesh);
+        
+        return this.findById(createdMesh._id.toString());
     }
 
     public async delete(ownerId: string | null, id: string): Promise<boolean> {
         if (!isValidObjectId(id)) {
             throw new Error("Sieć mesh nie istnieje.");
         }
-        const mesh = await MeshModel.findById(id).lean<LeanMesh | null>();
-        if (!mesh) {
-            throw new Error("Sieć mesh nie istnieje.");
-        }
+        const mesh = await this.findById(id);
+
         if (ownerId !== null && mesh.ownerId?.toString() !== ownerId) {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
@@ -77,7 +86,7 @@ export class MongooseMeshRepository implements IMeshRepository {
     }
 
     public async findAll(): Promise<Mesh[]> {
-        const meshes = await MeshModel.find().populate("ownerId").lean<PopulatedLeanMesh[]>();
+        const meshes = await MeshModel.aggregate(MESH_LOOKUP_PIPELINE);
         return meshes.map((m) => this.mapToModel(m));
     }
 
@@ -85,7 +94,14 @@ export class MongooseMeshRepository implements IMeshRepository {
         if (!isValidObjectId(id)) {
             throw new Error("Sieć mesh nie istnieje.");
         }
-        const mesh = await MeshModel.findById(id).populate("ownerId").lean<PopulatedLeanMesh | null>();
+        const [mesh] = await MeshModel.aggregate<AggregatedMesh>([
+            {
+                $match: {
+                    _id: new Types.ObjectId(id)
+                }
+            },
+            ...MESH_LOOKUP_PIPELINE
+        ])
         if (!mesh) {
             throw new Error("Sieć mesh nie istnieje.");
         }
@@ -96,21 +112,22 @@ export class MongooseMeshRepository implements IMeshRepository {
         if (!isValidObjectId(id)) {
             throw new Error("Sieć mesh nie istnieje.");
         }
-        const mesh = await MeshModel.findById(id).lean<LeanMesh | null>();
-        if (!mesh) {
-            throw new Error("Sieć mesh nie istnieje.");
-        }
+        const mesh = await this.findById(id);
+
         if (ownerId !== null && mesh.ownerId?.toString() !== ownerId) {
             throw new Error("Brak uprawnień do edycji tego zasobu.");
         }
 
-        const updatedMesh = await MeshModel.findByIdAndUpdate(id, { $set: data }, { new: true })
-            .populate("ownerId")
-            .lean<PopulatedLeanMesh | null>();
+        const updatePayload: Partial<IMeshDocument> = {};
+        if(data.name !== undefined) updatePayload.name = data.name;
+        if(data.description !== undefined) updatePayload.description = data.description;
 
-        if (!updatedMesh) {
-            throw new Error("Sieć mesh nie istnieje.");
+        const result = await MeshModel.updateOne({ _id: new Types.ObjectId(id) }, { $set: updatePayload });
+
+        if(result.matchedCount === 0){
+            throw new Error(`Nie znaleziono sieci mesh o ID ${id}.`);
         }
-        return this.mapToModel(updatedMesh);
+
+        return this.findById(id);
     }
 }

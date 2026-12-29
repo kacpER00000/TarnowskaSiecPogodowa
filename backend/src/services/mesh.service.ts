@@ -30,20 +30,6 @@ export class MeshService {
                     active: mesh.owner.active,
                 };
             }
-        } else if (mesh.ownerId) {
-            try {
-                const user = await this.userRepository.findById(mesh.ownerId);
-                owner = {
-                    userId: user.id,
-                    email: user.email,
-                    login: user.login,
-                    birthdate: format(new Date(user.birthdate), "dd-MM-yyyy"),
-                    role: user.role,
-                    active: user.active,
-                };
-            } catch {
-                owner = null;
-            }
         }
 
         return {

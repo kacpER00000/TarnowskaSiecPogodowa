@@ -82,9 +82,7 @@ io.on("connection", (socket) => {
     if(rawCookies){
         try{
             const parsedCookie = parseCookie(rawCookies);
-            console.log("Parsed cookie:",parsedCookie);
             const token = parsedCookie.access_token
-            console.log("Parsed token:", token);
             if(token){
                 const decoded = jwt.verify(token, jwtConfig.jwtSecret!) as JwtPayload;
                 socket.join(`user:${decoded.userId}`);
